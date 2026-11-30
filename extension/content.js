@@ -99,8 +99,12 @@
     return false;
   }
   function sentencesOf(block) {
+    const own = block.matches(BLOCKS);
     const nodes = [], walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => !n.data || n.parentElement.closest(SKIP) || unspoken(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+      // A list item with its own nested list reads only its own text here; the nested
+      // items come next as blocks of their own.
+      acceptNode: (n) => !n.data || n.parentElement.closest(SKIP) || unspoken(n) ||
+        (own && n.parentElement.closest(BLOCKS) !== block) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
     });
     let full = "";
     for (let n; (n = walker.nextNode()); ) { nodes.push({ n, at: full.length }); full += n.data; }
@@ -151,7 +155,7 @@
     while (list.length < n) {
       const { value: el, done } = queue.next();
       if (done) break;
-      if (!el.querySelector(BLOCKS) && readable(el)) list.push(...sentencesOf(el));
+      if (readable(el)) list.push(...sentencesOf(el));
     }
   }
 
@@ -232,7 +236,7 @@
   }
   function firstVisibleBlock() {
     return [...document.querySelectorAll(BLOCKS)].find((el) => {
-      if (el.querySelector(BLOCKS) || !readable(el)) return false;
+      if (!readable(el)) return false;
       const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight;
     });
   }
@@ -284,7 +288,7 @@
   document.addEventListener("mouseover", (e) => {
     if (host.contains(e.target) || e.composedPath().includes(host)) return;
     const b = e.target.closest?.(BLOCKS);
-    if (!b || !readable(b) || b.querySelector(BLOCKS)) return;
+    if (!b || !readable(b)) return;
     if (hoverBlock !== b) {
       clearTimeout(prefetchTimer);
       prefetchTimer = setTimeout(() => { const first = sentencesOf(b)[0]; if (first && state === "idle") send({ cmd: "prefetch", text: first.req }); }, 250);
