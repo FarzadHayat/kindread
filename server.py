@@ -1,8 +1,8 @@
-"""Local Kokoro TTS for the Chromium read-along extension.
+"""Local Kokoro TTS for the Kindread Chromium extension.
 
 GET /tts?text=...  -> WAV (24 kHz mono) in the voice from ~/.config/kokoro-tts/voice.
 POST /simplify {"text": ...} -> {"text": ...} rewritten in plain English by the local
-  model (read-along-simplify service), which listens on a private socket.
+  model (kindread-simplify service), which listens on a private socket.
 Only answers the extension (chrome-extension:// origin), so web pages cannot use it.
 """
 import difflib, http.client, io, json, os, socket, threading, wave
@@ -24,7 +24,7 @@ lock = threading.Lock()
 k.create_timed("Ready.", voice="af_heart", speed=1.0, lang="en-us")  # warm up so the first real request is not slow
 
 
-LLM_SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "read-along-llm.sock")
+LLM_SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "kindread-llm.sock")
 SIMPLE = """Rewrite the text the user gives you in the style of ASD-STE100 Simplified Technical English, so that it is easy to read and understand.
 
 Rules:

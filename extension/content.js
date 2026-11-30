@@ -1,4 +1,4 @@
-// Read Along: click a paragraph to hear it, with the sentence and word highlighted.
+// Kindread: click a paragraph to hear it, with the sentence and word highlighted.
 (() => {
   const BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,blockquote,dd,dt,td,th,figcaption,pre,summary";
   const SKIP = "nav,footer,aside,[role=navigation],[role=contentinfo],[role=complementary],[aria-hidden=true],script,style,noscript,textarea,select";
@@ -10,7 +10,7 @@
   chrome.storage.local.get("rate").then((r) => { if (r.rate) rate = r.rate; render(); });
 
   // ---------- UI (shadow DOM so page styles cannot touch it) ----------
-  const host = document.createElement("read-along-ui");
+  const host = document.createElement("kindread-ui");
   host.style.cssText = "all:initial;position:fixed;z-index:2147483647;inset:auto;";
   const root = host.attachShadow({ mode: "closed" });
   // One icon set: 24px grid, 2px round strokes; solid shapes also get a fill.
@@ -301,7 +301,7 @@
     }
     else if (m.event === "progress" && state === "playing") showWord(list[idx], m.t, m.d);
     else if (m.event === "ended") playAt(idx + 1);
-    else if (m.event === "error") { stop(); state = "paused"; render(); say("Kokoro voice is not running (systemctl --user start kokoro-reader)"); }
+    else if (m.event === "error") { stop(); state = "paused"; render(); say("Kokoro voice is not running (systemctl --user start kindread-voice)"); }
   });
   function blocksInView(sel) {
     return [...document.querySelectorAll(sel)].find((el) => { const r = el.getBoundingClientRect(); return readable(el) && r.bottom > 0 && r.top < innerHeight; });
@@ -344,9 +344,9 @@
         delete b.dataset.raSimple;
         if (!r?.text) {
           // No reply at all: the background is an older copy without Simplify (browser not restarted).
-          return simpleSay(!r ? "Read Along was updated: restart the browser or reload it in chrome://extensions"
-            : r.error === 503 ? "Simplify model is not running (systemctl --user start read-along-simplify)"
-            : "Kokoro server is not running (systemctl --user start kokoro-reader)", "Show original", true);
+          return simpleSay(!r ? "Kindread was updated: restart the browser or reload it in chrome://extensions"
+            : r.error === 503 ? "Simplify model is not running (systemctl --user start kindread-simplify)"
+            : "Kokoro server is not running (systemctl --user start kindread-voice)", "Show original", true);
         }
         s = { html: b.innerHTML, text: r.text }; simple.set(b, s);
       }

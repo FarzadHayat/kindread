@@ -1,8 +1,8 @@
-# Read Along
+# Kindread
 
 Click any paragraph in Chromium to hear it read aloud by a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice, with each word highlighted as it is spoken. Nothing leaves your machine.
 
-![Read Along reading a web article, with the current sentence and word highlighted and the player bar at the bottom](assets/screenshot.png)
+![Kindread reading a web article, with the current sentence and word highlighted and the player bar at the bottom](assets/screenshot.png)
 
 - Hover a paragraph and click the play button beside it, or press **Alt+Shift+R** (or the toolbar icon) to read from your selection or the top of the article.
 - The current sentence and word are highlighted, and the page scrolls along.
@@ -16,7 +16,7 @@ Press **Alt+Shift+S** (or right-click and pick **Simplify this page**) to rewrit
 
 - Paragraphs change one at a time, starting with what is on screen. A thin purple bar marks each one.
 - Press it again, or click **Show original**, to put the page back. Switching again is instant.
-- Read Along then reads the simple version aloud.
+- Kindread then reads the simple version aloud.
 - Links inside a rewritten paragraph are not kept. Show the original to use them.
 
 A local model does the rewriting, so this stays offline too. It needs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) and a GGUF instruction model, such as Gemma 4. Put the model's path in `~/.config/kokoro-tts/simplify-model` and run `./install.sh` again. The model loads on first use (about half a minute) and unloads after five idle minutes.
@@ -31,12 +31,12 @@ A local model does the rewriting, so this stays offline too. It needs [llama.cpp
 ## Install
 
 ```sh
-git clone https://github.com/FarzadHayat/read-along.git
-cd read-along
+git clone https://github.com/FarzadHayat/kindread.git
+cd kindread
 ./install.sh
 ```
 
-This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts the `kokoro-reader` user service on `127.0.0.1:47321`. The service only answers the extension, so web pages cannot use it.
+This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts the `kindread-voice` user service on `127.0.0.1:47321`. The service only answers the extension, so web pages cannot use it.
 
 Then add the extension: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
 
@@ -48,7 +48,7 @@ Keep the cloned folder where it is: the voice service runs from it. If you move 
 - **Voice:** put a voice name in `~/.config/kokoro-tts/voice` (default `af_heart`). Names starting with `b` use British English. The [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) has them all.
 - **Shortcut:** Alt+Shift+R is a browser shortcut, not a system one. Change it at `chrome://extensions/shortcuts`.
 
-If the bar says the voice is not running, start it with `systemctl --user start kokoro-reader`.
+If the bar says the voice is not running, start it with `systemctl --user start kindread-voice`.
 
 ## Uninstall
 
@@ -56,7 +56,7 @@ If the bar says the voice is not running, start it with `systemctl --user start 
 ./uninstall.sh
 ```
 
-This stops and removes the voice service, the downloaded voice and its settings. Then remove Read Along in `chrome://extensions`. If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
+This stops and removes the voice service, the downloaded voice and its settings. Then remove Kindread in `chrome://extensions`. If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
 
 ## License
 

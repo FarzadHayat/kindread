@@ -34,7 +34,7 @@ for (const a of ["play", "pause", "nexttrack", "previoustrack", "stop"])
   ms.setActionHandler(a, () => send({ event: "media", action: a }));
 function meta(title) {
   ms.metadata = new MediaMetadata({
-    title: title || "Reading aloud", artist: "Read Along",
+    title: title || "Reading aloud", artist: "Kindread",
     artwork: [{ src: chrome.runtime.getURL("icons/icon-128.png"), sizes: "128x128", type: "image/png" }],
   });
 }
