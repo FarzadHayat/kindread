@@ -27,7 +27,14 @@
     #msg{color:#ffcc80;font:13px system-ui,sans-serif;padding:0 8px;max-width:40vw}
     #msg:empty{display:none}
     svg{width:18px;height:18px;fill:currentColor}
+    #word{position:fixed;left:0;top:0;width:0;height:0;border-radius:6px;pointer-events:none;opacity:0;
+      background:rgba(255,184,28,.42);box-shadow:0 0 0 1px rgba(255,160,0,.35),0 2px 8px rgba(255,140,0,.25);
+      transition:transform .14s cubic-bezier(.3,.7,.4,1),width .14s cubic-bezier(.3,.7,.4,1),height .14s,opacity .18s}
+    #word.instant{transition:none}
+    #rate{color:#ffc93c}
+    @media (prefers-reduced-motion:reduce){#word{transition:opacity .18s}}
   </style>
+  <div id="word"></div>
   <button id="hover" aria-label="Read aloud from here" title="Read aloud from here"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
   <div id="bar" role="toolbar" aria-label="Read aloud controls">
     <button id="prev" aria-label="Previous sentence" title="Previous sentence"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
@@ -110,9 +117,24 @@
   }
 
   // ---------- Highlighting ----------
+  let wordRange = null;
+  const pill = () => $("word");
+  function placeWord(instant) {
+    const el = pill();
+    const r = wordRange?.getClientRects()[0];
+    if (!r || !r.width) { el.style.opacity = 0; return; }
+    el.classList.toggle("instant", !!instant || el.style.opacity !== "1");
+    const padX = 3, padY = 1;
+    el.style.transform = `translate(${r.left - padX}px, ${r.top - padY}px)`;
+    el.style.width = r.width + padX * 2 + "px";
+    el.style.height = r.height + padY * 2 + "px";
+    el.style.opacity = 1;
+  }
+  addEventListener("scroll", () => wordRange && placeWord(true), { passive: true, capture: true });
+  addEventListener("resize", () => wordRange && placeWord(true), { passive: true });
   const hl = (name, r) => r ? CSS.highlights.set(name, new Highlight(r)) : CSS.highlights.delete(name);
   function showSentence(s) {
-    hl("ra-sentence", s.range); hl("ra-word", null); lastWord = -1;
+    hl("ra-sentence", s.range); lastWord = -1;
     const r = s.range.getBoundingClientRect();
     if (r.top < 60 || r.bottom > innerHeight - 90) {
       const el = s.range.startContainer.parentElement;
@@ -126,7 +148,7 @@
     if (i === lastWord) return;
     lastWord = i; const w = s.words[i];
     w.range ??= s.make(w.a, w.b);
-    hl("ra-word", w.range);
+    wordRange = w.range; placeWord(false);
   }
 
   // ---------- Playback ----------
@@ -139,7 +161,7 @@
   }
   function stop(notify = true) {
     if (notify && state !== "idle") send({ cmd: "stop" });
-    state = "idle"; token++; hl("ra-sentence", null); hl("ra-word", null); render();
+    state = "idle"; token++; hl("ra-sentence", null); wordRange = null; placeWord(); render();
   }
   function startFrom(node, offset) {
     const b = blockOf(node); if (!b) return false;
