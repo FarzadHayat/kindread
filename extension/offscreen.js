@@ -49,12 +49,16 @@ chrome.runtime.onMessage.addListener(async (m) => {
     let url;
     try { url = await load(m.text); } catch (e) { if (id === seq) send({ event: "error", id: cur, message: String(e.message || e) }); return; }
     if (id !== seq) return;
-    m.next.forEach((t) => load(t).catch(() => {}));
+    // One at a time and in order, so the very next chunk is never stuck behind a later one.
+    m.next.reduce((p, t) => p.then(() => load(t)), Promise.resolve()).catch(() => {});
     audio.src = url; audio.playbackRate = m.rate || 1;
     if (paused) { send({ event: "started", id: cur, d: audio.duration }); return; }
     try { await audio.play(); } catch (e) { send({ event: "error", id: cur, message: String(e) }); return; }
     ms.playbackState = "playing";
     send({ event: "started", id: cur, d: audio.duration }); tick();
+  } else if (m.cmd === "prefetch") {
+    load(m.text).catch(() => {});
+    while (cache.size > 8) { const [t, p] = cache.entries().next().value; p.then(URL.revokeObjectURL, () => {}); cache.delete(t); }
   } else if (m.cmd === "pause") { paused = true; ms.playbackState = "paused"; audio.pause(); clearInterval(timer); }
   else if (m.cmd === "resume") { paused = false; ms.playbackState = "playing"; if (audio.src) { audio.play(); tick(); } }
   else if (m.cmd === "stop") { seq++; audio.pause(); audio.removeAttribute("src"); audio.load(); ms.metadata = null; ms.playbackState = "none"; clearInterval(timer); trim([]); }

@@ -116,15 +116,27 @@
       if (!/[\p{L}\p{N}]/u.test(text)) continue;
       const lead = s.segment.length - s.segment.trimStart().length;
       const a = s.index + lead, b = s.index + s.segment.trimEnd().length;
-      const words = []; let total = 0;
+      const words = [];
       for (const w of wordSeg.segment(s.segment)) {
-        if (!w.isWordLike) { if (words.length && /[,;:—–-]/.test(w.segment)) total += 3; if (words.length && /[.!?]/.test(w.segment)) total += 4; continue; }
+        if (!w.isWordLike) { const last = words.at(-1); if (last) last.pause += /[,;:—–-]/.test(w.segment) ? 3 : /[.!?]/.test(w.segment) ? 4 : 0; continue; }
         const wa = s.index + w.index;
-        words.push({ a: wa, b: wa + w.segment.length, start: total });
-        total += w.segment.length + 2;
+        words.push({ a: wa, b: wa + w.segment.length, pause: 0, range: null });
       }
-      words.forEach((w, i) => { w.end = words[i + 1]?.start ?? total; w.start /= total || 1; w.end /= total || 1; w.range = null; });
-      out.push({ text, range: range(a, b), words, make: range });
+      // Speech is generated per chunk and longer text takes longer, so long sentences
+      // are cut into clauses (or about 80 characters) to start talking sooner.
+      const sentRange = range(a, b), chunks = [[]];
+      for (const [i, w] of words.entries()) {
+        const cur = chunks.at(-1); cur.push(w);
+        const span = w.b - cur[0].a, rest = b - (words[i + 1]?.a ?? b);
+        if (b - a > 90 && rest > 25 && ((span >= 20 && w.pause >= 3) || span >= 110)) chunks.push([]);
+      }
+      chunks.filter((c) => c.length).forEach((ws, ci, all) => {
+        const ca = ci === 0 ? a : ws[0].a, cb = all[ci + 1]?.[0].a ?? b;
+        let total = 0;
+        for (const w of ws) { w.start = total; total += w.b - w.a + 2 + w.pause; }
+        ws.forEach((w, i) => { w.end = ws[i + 1]?.start ?? total; w.start /= total || 1; w.end /= total || 1; });
+        out.push({ text: full.slice(ca, cb).replace(/\s+/g, " ").trim() || text, range: sentRange, words: ws, make: range });
+      });
     }
     return out;
   }
@@ -243,12 +255,16 @@
   $("rate").oncontextmenu = (e) => { e.preventDefault(); setRate(rate - 0.25); };
 
   // Hover a paragraph: a play button appears to its left.
-  let hoverBlock = null;
+  let hoverBlock = null, prefetchTimer;
   const hb = $("hover");
   document.addEventListener("mouseover", (e) => {
     if (host.contains(e.target) || e.composedPath().includes(host)) return;
     const b = e.target.closest?.(BLOCKS);
     if (!b || !readable(b) || b.querySelector(BLOCKS)) return;
+    if (hoverBlock !== b) {
+      clearTimeout(prefetchTimer);
+      prefetchTimer = setTimeout(() => { const first = sentencesOf(b)[0]; if (first && state === "idle") send({ cmd: "prefetch", text: first.text }); }, 250);
+    }
     hoverBlock = b;
     const r = b.getBoundingClientRect();
     hb.style.left = Math.max(4, r.left - 38) + "px";

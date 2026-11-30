@@ -15,6 +15,7 @@ C = os.path.expanduser("~/.config/kokoro-tts")
 PORT = 47321
 k = Kokoro(f"{D}/kokoro-v1.0.onnx", f"{D}/voices-v1.0.bin")
 lock = threading.Lock()
+k.create("Ready.", voice="af_heart", speed=1.0, lang="en-us")  # warm up so the first real request is not slow
 
 
 def voice():
