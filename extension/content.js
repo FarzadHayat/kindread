@@ -41,7 +41,7 @@
     <button id="play" aria-label="Pause" title="Pause"></button>
     <button id="next" aria-label="Next sentence" title="Next sentence"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
     <button id="slower" aria-label="Slower" title="Slower">−</button>
-    <button id="rate" aria-label="Reading speed" title="Reading speed"></button>
+    <button id="rate" aria-label="Reading speed" title="Click for faster, right-click for slower"></button>
     <button id="faster" aria-label="Faster" title="Faster">+</button>
     <span id="msg" role="status" aria-live="polite"></span>
     <button id="stop" aria-label="Stop reading" title="Stop reading"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
@@ -218,6 +218,7 @@
   $("slower").onclick = () => setRate(rate - 0.25);
   $("faster").onclick = () => setRate(rate + 0.25);
   $("rate").onclick = () => setRate(rate >= 3 ? 1 : rate + 0.25);
+  $("rate").oncontextmenu = (e) => { e.preventDefault(); setRate(rate - 0.25); };
 
   // Hover a paragraph: a play button appears to its left.
   let hoverBlock = null;
