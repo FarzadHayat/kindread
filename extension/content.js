@@ -75,12 +75,12 @@
     }
     return null;
   };
-  function blocksFrom(start) {
-    const after = [...document.querySelectorAll(BLOCKS)].filter((el) =>
-      el !== start && !start.contains(el) && !el.contains(start) &&
-      (start.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-      !el.querySelector(BLOCKS) && readable(el));
-    return [start, ...after];
+  // Blocks after the start, checked lazily: on long pages, checking every block up
+  // front would delay the first word.
+  function* blocksAfter(start) {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+    w.currentNode = start;
+    for (let n; (n = w.nextNode()); ) if (!start.contains(n) && n.matches(BLOCKS)) yield n;
   }
   // Text meant only for screen readers ("opens in a new tab" and the like) is not read.
   const NEW_TAB = /^\s*[([]?\s*(this link )?(opens|open|will open|link opens) in (a )?new (tab|window)\.?\s*[)\]]?\s*$/i;
@@ -140,8 +140,16 @@
     }
     return out;
   }
+  let queue = [][Symbol.iterator]();
   function build(block) {
-    list = blocksFrom(block).flatMap(sentencesOf);
+    list = sentencesOf(block); queue = blocksAfter(block);
+  }
+  function more(n) {
+    while (list.length < n) {
+      const { value: el, done } = queue.next();
+      if (done) break;
+      if (!el.querySelector(BLOCKS) && readable(el)) list.push(...sentencesOf(el));
+    }
   }
 
   // ---------- Highlighting ----------
@@ -182,6 +190,7 @@
   // ---------- Playback ----------
   const send = (m) => chrome.runtime.sendMessage({ to: "bg", ...m }).catch(() => {});
   function playAt(i) {
+    more(i + 3);
     if (i < 0 || i >= list.length) return stop();
     idx = i; token++; state = "loading"; say(""); render();
     showSentence(list[i]);
