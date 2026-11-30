@@ -157,7 +157,7 @@
     if (i < 0 || i >= list.length) return stop();
     idx = i; token++; state = "loading"; say(""); render();
     showSentence(list[i]);
-    send({ cmd: "play", id: token, text: list[i].text, next: list.slice(i + 1, i + 3).map((s) => s.text), rate });
+    send({ cmd: "play", id: token, title: document.title, text: list[i].text, next: list.slice(i + 1, i + 3).map((s) => s.text), rate });
   }
   function stop(notify = true) {
     if (notify && state !== "idle") send({ cmd: "stop" });
@@ -200,6 +200,12 @@
       return;
     }
     if (m.event === "stopped") return stop(false);
+    if (m.event === "media") {
+      if (m.action === "play" || m.action === "pause") return state !== "idle" && pauseResume();
+      if (m.action === "nexttrack") return state !== "idle" && playAt(idx + 1);
+      if (m.action === "previoustrack") return state !== "idle" && playAt(Math.max(0, idx - 1));
+      if (m.action === "stop") return stop();
+    }
     if (m.id !== token) return;
     if (m.event === "started") { state = state === "paused" ? "paused" : "playing"; render(); }
     else if (m.event === "progress" && state === "playing") showWord(list[idx], m.t, m.d);

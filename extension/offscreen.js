@@ -25,6 +25,17 @@ function tick() {
   timer = setInterval(() => send({ event: "progress", id: cur, t: audio.currentTime, d: audio.duration }), 60);
 }
 
+// What the desktop media controls show, and media keys sent back to the tab.
+const ms = navigator.mediaSession;
+for (const a of ["play", "pause", "nexttrack", "previoustrack", "stop"])
+  ms.setActionHandler(a, () => send({ event: "media", action: a }));
+function meta(title) {
+  ms.metadata = new MediaMetadata({
+    title: title || "Reading aloud", artist: "Read Along",
+    artwork: [{ src: chrome.runtime.getURL("icons/icon-128.png"), sizes: "128x128", type: "image/png" }],
+  });
+}
+
 audio.onended = () => { clearInterval(timer); send({ event: "ended", id: cur }); };
 
 chrome.runtime.onMessage.addListener(async (m) => {
@@ -32,6 +43,7 @@ chrome.runtime.onMessage.addListener(async (m) => {
   if (m.rate) audio.playbackRate = m.rate;
   if (m.cmd === "play") {
     const id = ++seq; cur = m.id; paused = false;
+    if (m.title !== undefined && ms.metadata?.title !== m.title) meta(m.title);
     trim([m.text, ...m.next]);
     audio.pause(); clearInterval(timer);
     let url;
@@ -41,8 +53,9 @@ chrome.runtime.onMessage.addListener(async (m) => {
     audio.src = url; audio.playbackRate = m.rate || 1;
     if (paused) { send({ event: "started", id: cur, d: audio.duration }); return; }
     try { await audio.play(); } catch (e) { send({ event: "error", id: cur, message: String(e) }); return; }
+    ms.playbackState = "playing";
     send({ event: "started", id: cur, d: audio.duration }); tick();
-  } else if (m.cmd === "pause") { paused = true; audio.pause(); clearInterval(timer); }
-  else if (m.cmd === "resume") { paused = false; if (audio.src) { audio.play(); tick(); } }
-  else if (m.cmd === "stop") { seq++; audio.pause(); clearInterval(timer); trim([]); }
+  } else if (m.cmd === "pause") { paused = true; ms.playbackState = "paused"; audio.pause(); clearInterval(timer); }
+  else if (m.cmd === "resume") { paused = false; ms.playbackState = "playing"; if (audio.src) { audio.play(); tick(); } }
+  else if (m.cmd === "stop") { seq++; audio.pause(); audio.removeAttribute("src"); audio.load(); ms.metadata = null; ms.playbackState = "none"; clearInterval(timer); trim([]); }
 });
