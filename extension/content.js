@@ -13,48 +13,72 @@
   const host = document.createElement("read-along-ui");
   host.style.cssText = "all:initial;position:fixed;z-index:2147483647;inset:auto;";
   const root = host.attachShadow({ mode: "closed" });
+  // One icon set: 24px grid, 2px round strokes; solid shapes also get a fill.
+  const icon = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+  const PLAY = icon('<path class="s" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>');
+  const PAUSE = icon('<rect class="s" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="s" x="14" y="4.5" width="4" height="15" rx="1"/>');
+  const PREV = icon('<path class="s" d="M18 6.5v11l-8.5-5.5z"/><path d="M6 6v12"/>');
+  const NEXT = icon('<path class="s" d="M6 6.5v11l8.5-5.5z"/><path d="M18 6v12"/>');
+  const MINUS = icon('<path d="M6 12h12"/>');
+  const PLUS = icon('<path d="M6 12h12M12 6v12"/>');
+  const CLOSE = icon('<path d="M7 7l10 10M17 7 7 17"/>');
   root.innerHTML = `<style>
     :host{all:initial}
-    button{font:600 14px/1 system-ui,sans-serif;border:0;cursor:pointer;color:#fff;background:transparent;
-      min-width:40px;height:40px;border-radius:20px;display:grid;place-items:center}
-    button:hover{background:rgba(255,255,255,.15)}
+    button{all:unset;box-sizing:border-box;cursor:pointer;color:#e4e4e7;width:36px;height:36px;border-radius:50%;
+      display:grid;place-items:center;transition:background-color .15s,color .15s,transform .1s}
+    button:hover{background:rgba(255,255,255,.1);color:#fff}
+    button:active{transform:scale(.92)}
     button:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
-    #hover{position:fixed;width:32px;min-width:32px;height:32px;background:#1f1f1f;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none}
+    svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    svg .s{fill:currentColor}
+    .sm svg{width:16px;height:16px}
+    #hover{position:fixed;width:32px;height:32px;color:#fff;background:#18181b;
+      box-shadow:0 0 0 1px rgba(255,255,255,.08),0 4px 12px rgba(0,0,0,.35);display:none}
+    #hover svg{width:14px;height:14px;margin-left:2px}
     #hover:hover{background:#7c3aed}
-    #bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:2px;
-      padding:4px 6px;background:#1f1f1f;border-radius:24px;box-shadow:0 4px 18px rgba(0,0,0,.4);max-width:calc(100vw - 32px)}
-    #rate{min-width:52px;font-variant-numeric:tabular-nums}
-    #msg{color:#ffcc80;font:13px system-ui,sans-serif;padding:0 8px;max-width:40vw}
+    #bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:4px;
+      padding:6px;background:#18181b;border-radius:999px;max-width:calc(100vw - 32px);
+      box-shadow:0 0 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.4)}
+    #play{width:44px;height:44px;color:#fff;background:#7c3aed}
+    #play:hover{background:#8b5cf6}
+    #play svg{width:18px;height:18px}
+    #play .play{margin-left:2px}
+    .group{display:flex;align-items:center;gap:2px;padding:2px;border-radius:999px;background:rgba(255,255,255,.06)}
+    .group button{width:32px;height:32px}
+    #rate{width:auto;min-width:48px;padding:0 6px;border-radius:999px;font:600 13px/1 system-ui,sans-serif;
+      font-variant-numeric:tabular-nums;color:#c4b5fd}
+    .sep{width:1px;height:20px;margin:0 4px;background:rgba(255,255,255,.12)}
+    #msg{color:#fcd34d;font:13px/1.3 system-ui,sans-serif;padding:0 8px;max-width:40vw}
     #msg:empty{display:none}
-    svg{width:18px;height:18px;fill:currentColor}
     #word{position:fixed;left:0;top:0;width:0;height:0;border-radius:6px;pointer-events:none;opacity:0;
       background:rgba(139,92,246,.30);box-shadow:0 0 0 1px rgba(139,92,246,.45),0 2px 10px rgba(124,58,237,.30);
       transition:transform .14s cubic-bezier(.3,.7,.4,1),width .14s cubic-bezier(.3,.7,.4,1),height .14s,opacity .18s}
     #word.instant{transition:none}
-    #rate{color:#c4b5fd}
-    @media (prefers-reduced-motion:reduce){#word{transition:opacity .18s}}
+    @media (prefers-reduced-motion:reduce){#word{transition:opacity .18s}button{transition:none}button:active{transform:none}}
   </style>
   <div id="word"></div>
-  <button id="hover" aria-label="Read aloud from here" title="Read aloud from here"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  <button id="hover" aria-label="Read aloud from here" title="Read aloud from here">${PLAY}</button>
   <div id="bar" role="toolbar" aria-label="Read aloud controls">
-    <button id="prev" aria-label="Previous sentence" title="Previous sentence"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+    <button id="prev" aria-label="Previous sentence" title="Previous sentence">${PREV}</button>
     <button id="play" aria-label="Pause" title="Pause"></button>
-    <button id="next" aria-label="Next sentence" title="Next sentence"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
-    <button id="slower" aria-label="Slower" title="Slower">−</button>
-    <button id="rate" aria-label="Reading speed" title="Click for faster, right-click for slower"></button>
-    <button id="faster" aria-label="Faster" title="Faster">+</button>
+    <button id="next" aria-label="Next sentence" title="Next sentence">${NEXT}</button>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="group" role="group" aria-label="Reading speed">
+      <button id="slower" class="sm" aria-label="Slower" title="Slower">${MINUS}</button>
+      <button id="rate" aria-label="Reading speed" title="Click for faster, right-click for slower"></button>
+      <button id="faster" class="sm" aria-label="Faster" title="Faster">${PLUS}</button>
+    </div>
     <span id="msg" role="status" aria-live="polite"></span>
-    <button id="stop" aria-label="Stop reading" title="Stop reading"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="stop" aria-label="Stop reading" title="Stop reading">${CLOSE}</button>
   </div>`;
   const $ = (id) => root.getElementById(id);
-  const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
-  const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>';
   document.documentElement.appendChild(host);
 
   function render() {
     $("bar").style.display = state === "idle" ? "none" : "flex";
     const paused = state === "paused";
-    $("play").innerHTML = paused ? PLAY : PAUSE;
+    $("play").innerHTML = paused ? PLAY.replace("<svg", '<svg class="play"') : PAUSE;
     $("play").setAttribute("aria-label", paused ? "Resume" : "Pause");
     $("play").title = paused ? "Resume" : "Pause";
     $("rate").textContent = rate.toFixed(2).replace(/0$/, "") + "×";

@@ -1,35 +1,51 @@
 # Read Along
 
-Speechify-style read-aloud for Chromium, using a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice. Nothing leaves your machine.
+Click any paragraph in Chromium to hear it read aloud by a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice, with each word highlighted as it is spoken. Nothing leaves your machine.
 
-- Hover a paragraph and click the play button beside it, or press **Alt+Shift+R** (or the toolbar icon) to read from your selection or the top of the visible article.
-- The current sentence and word are highlighted as they are read, and the page scrolls along.
-- Click any sentence while reading to jump to it. The bottom bar has previous, pause, next, speed and stop.
+![Read Along reading a web article, with the current sentence and word highlighted and the player bar at the bottom](assets/screenshot.png)
 
-Word highlighting follows the voice's own timing for each sound, so numbers and abbreviations ("$1,200", "Dr.") stay in sync.
+- Hover a paragraph and click the play button beside it, or press **Alt+Shift+R** (or the toolbar icon) to read from your selection or the top of the article.
+- The current sentence and word are highlighted, and the page scrolls along.
+- Click any sentence while reading to jump to it. The bar at the bottom has previous, pause, next, speed and stop. Media keys work too.
 
-## Setup
+Word highlighting follows the voice's own timing, so numbers and abbreviations ("$1,200", "Dr.") stay in sync.
 
-1. Kokoro in a venv with the model files:
-   ```sh
-   mkdir -p ~/.local/share/kokoro-tts && cd ~/.local/share/kokoro-tts
-   python -m venv .venv && .venv/bin/pip install kokoro-onnx numpy
-   # download kokoro-v1.0.onnx and voices-v1.0.bin from the kokoro-onnx releases into this folder
-   mkdir -p ~/.config/kokoro-tts && echo af_heart > ~/.config/kokoro-tts/voice
-   ```
-2. For exact word highlighting, make a copy of the model that reports timings (optional; without it, word timing is estimated):
-   ```sh
-   uv run --no-project --with onnx python add-duration-output.py \
-     ~/.local/share/kokoro-tts/kokoro-v1.0.onnx ~/.local/share/kokoro-tts/kokoro-v1.0-timed.onnx
-   ```
-3. Start the voice server (listens on `127.0.0.1:47321`, answers only the extension):
-   ```sh
-   cp kokoro-reader.service ~/.config/systemd/user/   # adjust ExecStart if the repo lives elsewhere
-   systemctl --user enable --now kokoro-reader
-   ```
-4. Load `extension/` in Chromium: `chrome://extensions` → Developer mode → Load unpacked, or add `--load-extension=/path/to/read-along/extension` to `~/.config/chromium-flags.conf`.
+## Requirements
 
-The voice comes from `~/.config/kokoro-tts/voice` (names starting with `b` use British English).
+- Linux with systemd (the voice runs as a user service)
+- [uv](https://docs.astral.sh/uv/) (it fetches the right Python for you)
+- A Chromium-based browser: Chromium, Chrome, Brave, Edge
+- About 400 MB of disk for the voice
+
+## Install
+
+```sh
+git clone https://github.com/FarzadHayat/read-along.git
+cd read-along
+./install.sh
+```
+
+This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts the `kokoro-reader` user service on `127.0.0.1:47321`. The service only answers the extension, so web pages cannot use it.
+
+Then add the extension: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
+
+Keep the cloned folder where it is: the voice service runs from it. If you move it, run `./install.sh` again.
+
+## Settings
+
+- **Speed:** the − and + buttons on the bar. It is remembered.
+- **Voice:** put a voice name in `~/.config/kokoro-tts/voice` (default `af_heart`). Names starting with `b` use British English. The [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) has them all.
+- **Shortcut:** Alt+Shift+R is a browser shortcut, not a system one. Change it at `chrome://extensions/shortcuts`.
+
+If the bar says the voice is not running, start it with `systemctl --user start kokoro-reader`.
+
+## Uninstall
+
+```sh
+./uninstall.sh
+```
+
+This stops and removes the voice service, the downloaded voice and its settings. Then remove Read Along in `chrome://extensions`. If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
 
 ## License
 
