@@ -1,0 +1,48 @@
+// Audio player. Plays one sentence at a time and prefetches the next ones.
+const API = "http://127.0.0.1:47321/tts?text=";
+const audio = new Audio();
+audio.preservesPitch = true;
+const cache = new Map(); // text -> Promise<blob url>
+let seq = 0, cur = 0, paused = false, timer;
+
+const send = (m) => chrome.runtime.sendMessage({ from: "offscreen", ...m });
+function load(text) {
+  if (!cache.has(text)) {
+    const p = fetch(API + encodeURIComponent(text)).then((r) => {
+      if (!r.ok) throw new Error("TTS " + r.status);
+      return r.blob();
+    }).then((b) => URL.createObjectURL(b));
+    p.catch(() => cache.delete(text));
+    cache.set(text, p);
+  }
+  return cache.get(text);
+}
+function trim(keep) {
+  for (const [t, p] of cache) if (!keep.includes(t)) { p.then(URL.revokeObjectURL, () => {}); cache.delete(t); }
+}
+function tick() {
+  clearInterval(timer);
+  timer = setInterval(() => send({ event: "progress", id: cur, t: audio.currentTime, d: audio.duration }), 60);
+}
+
+audio.onended = () => { clearInterval(timer); send({ event: "ended", id: cur }); };
+
+chrome.runtime.onMessage.addListener(async (m) => {
+  if (m.to !== "offscreen") return;
+  if (m.rate) audio.playbackRate = m.rate;
+  if (m.cmd === "play") {
+    const id = ++seq; cur = m.id; paused = false;
+    trim([m.text, ...m.next]);
+    audio.pause(); clearInterval(timer);
+    let url;
+    try { url = await load(m.text); } catch (e) { if (id === seq) send({ event: "error", id: cur, message: String(e.message || e) }); return; }
+    if (id !== seq) return;
+    m.next.forEach((t) => load(t).catch(() => {}));
+    audio.src = url; audio.playbackRate = m.rate || 1;
+    if (paused) { send({ event: "started", id: cur, d: audio.duration }); return; }
+    try { await audio.play(); } catch (e) { send({ event: "error", id: cur, message: String(e) }); return; }
+    send({ event: "started", id: cur, d: audio.duration }); tick();
+  } else if (m.cmd === "pause") { paused = true; audio.pause(); clearInterval(timer); }
+  else if (m.cmd === "resume") { paused = false; if (audio.src) { audio.play(); tick(); } }
+  else if (m.cmd === "stop") { seq++; audio.pause(); clearInterval(timer); trim([]); }
+});
