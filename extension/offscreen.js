@@ -1,5 +1,5 @@
 // Audio player. Plays one sentence at a time and prefetches the next ones.
-const API = "http://127.0.0.1:47321/tts?text=";
+const API = "http://127.0.0.1:47321/tts?"; // + "text=...&words=..." from the page
 const audio = new Audio();
 audio.preservesPitch = true;
 const cache = new Map(); // text -> Promise<blob url>
@@ -8,21 +8,24 @@ let seq = 0, cur = 0, paused = false, timer;
 const send = (m) => chrome.runtime.sendMessage({ from: "offscreen", ...m });
 function load(text) {
   if (!cache.has(text)) {
-    const p = fetch(API + encodeURIComponent(text)).then((r) => {
+    // Resolves to { url, words }: words are [start, end] seconds per spoken word.
+    const p = fetch(API + text).then(async (r) => {
       if (!r.ok) throw new Error("TTS " + r.status);
-      return r.blob();
-    }).then((b) => URL.createObjectURL(b));
+      let words = null;
+      try { words = JSON.parse(r.headers.get("X-Words")); } catch {}
+      return { url: URL.createObjectURL(await r.blob()), words };
+    });
     p.catch(() => cache.delete(text));
     cache.set(text, p);
   }
   return cache.get(text);
 }
 function trim(keep) {
-  for (const [t, p] of cache) if (!keep.includes(t)) { p.then(URL.revokeObjectURL, () => {}); cache.delete(t); }
+  for (const [t, p] of cache) if (!keep.includes(t)) { p.then((a) => URL.revokeObjectURL(a.url), () => {}); cache.delete(t); }
 }
 function tick() {
   clearInterval(timer);
-  timer = setInterval(() => send({ event: "progress", id: cur, t: audio.currentTime, d: audio.duration }), 60);
+  timer = setInterval(() => send({ event: "progress", id: cur, t: audio.currentTime, d: audio.duration }), 40);
 }
 
 // What the desktop media controls show, and media keys sent back to the tab.
@@ -46,19 +49,19 @@ chrome.runtime.onMessage.addListener(async (m) => {
     if (m.title !== undefined && ms.metadata?.title !== m.title) meta(m.title);
     trim([m.text, ...m.next]);
     audio.pause(); clearInterval(timer);
-    let url;
-    try { url = await load(m.text); } catch (e) { if (id === seq) send({ event: "error", id: cur, message: String(e.message || e) }); return; }
+    let url, words;
+    try { ({ url, words } = await load(m.text)); } catch (e) { if (id === seq) send({ event: "error", id: cur, message: String(e.message || e) }); return; }
     if (id !== seq) return;
     // One at a time and in order, so the very next chunk is never stuck behind a later one.
     m.next.reduce((p, t) => p.then(() => load(t)), Promise.resolve()).catch(() => {});
     audio.src = url; audio.playbackRate = m.rate || 1;
-    if (paused) { send({ event: "started", id: cur, d: audio.duration }); return; }
+    if (paused) { send({ event: "started", id: cur, d: audio.duration, words }); return; }
     try { await audio.play(); } catch (e) { send({ event: "error", id: cur, message: String(e) }); return; }
     ms.playbackState = "playing";
-    send({ event: "started", id: cur, d: audio.duration }); tick();
+    send({ event: "started", id: cur, d: audio.duration, words }); tick();
   } else if (m.cmd === "prefetch") {
     load(m.text).catch(() => {});
-    while (cache.size > 8) { const [t, p] = cache.entries().next().value; p.then(URL.revokeObjectURL, () => {}); cache.delete(t); }
+    while (cache.size > 8) { const [t, p] = cache.entries().next().value; p.then((a) => URL.revokeObjectURL(a.url), () => {}); cache.delete(t); }
   } else if (m.cmd === "pause") { paused = true; ms.playbackState = "paused"; audio.pause(); clearInterval(timer); }
   else if (m.cmd === "resume") { paused = false; ms.playbackState = "playing"; if (audio.src) { audio.play(); tick(); } }
   else if (m.cmd === "stop") { seq++; audio.pause(); audio.removeAttribute("src"); audio.load(); ms.metadata = null; ms.playbackState = "none"; clearInterval(timer); trim([]); }

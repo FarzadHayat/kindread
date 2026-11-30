@@ -120,7 +120,7 @@
       for (const w of wordSeg.segment(s.segment)) {
         if (!w.isWordLike) { const last = words.at(-1); if (last) last.pause += /[,;:—–-]/.test(w.segment) ? 3 : /[.!?]/.test(w.segment) ? 4 : 0; continue; }
         const wa = s.index + w.index;
-        words.push({ a: wa, b: wa + w.segment.length, pause: 0, range: null });
+        words.push({ a: wa, b: wa + w.segment.length, text: w.segment, pause: 0, range: null });
       }
       // Speech is generated per chunk and longer text takes longer, so long sentences
       // are cut into clauses (or about 80 characters) to start talking sooner.
@@ -135,7 +135,10 @@
         let total = 0;
         for (const w of ws) { w.start = total; total += w.b - w.a + 2 + w.pause; }
         ws.forEach((w, i) => { w.end = ws[i + 1]?.start ?? total; w.start /= total || 1; w.end /= total || 1; });
-        out.push({ text: full.slice(ca, cb).replace(/\s+/g, " ").trim() || text, range: sentRange, words: ws, make: range });
+        const t = full.slice(ca, cb).replace(/\s+/g, " ").trim() || text;
+        // The request names our words so the voice can say when each one is spoken.
+        const req = new URLSearchParams({ text: t, words: JSON.stringify(ws.map((w) => w.text)) }).toString();
+        out.push({ text: t, req, range: sentRange, words: ws, make: range });
       });
     }
     return out;
@@ -179,8 +182,15 @@
   }
   function showWord(s, t, d) {
     if (!d || !s.words.length) return;
-    const lead = 0.12, tail = 0.3, f = Math.max(0, (t - lead) / Math.max(0.2, d - lead - tail));
-    let i = s.words.findIndex((w) => f < w.end); if (i < 0) i = s.words.length - 1;
+    let i;
+    if (s.times) {
+      // Exact timings from the voice: the last word that has started (slightly early,
+      // so the highlight lands as the word is heard rather than after).
+      i = Math.max(0, s.times.findLastIndex(([start]) => start <= t + 0.04));
+    } else {
+      const lead = 0.12, tail = 0.3, f = Math.max(0, (t - lead) / Math.max(0.2, d - lead - tail));
+      i = s.words.findIndex((w) => f < w.end); if (i < 0) i = s.words.length - 1;
+    }
     if (i === lastWord) return;
     lastWord = i; const w = s.words[i];
     w.range ??= s.make(w.a, w.b);
@@ -194,7 +204,7 @@
     if (i < 0 || i >= list.length) return stop();
     idx = i; token++; state = "loading"; say(""); render();
     showSentence(list[i]);
-    send({ cmd: "play", id: token, title: document.title, text: list[i].text, next: list.slice(i + 1, i + 3).map((s) => s.text), rate });
+    send({ cmd: "play", id: token, title: document.title, text: list[i].req, next: list.slice(i + 1, i + 3).map((s) => s.req), rate });
   }
   function stop(notify = true) {
     if (notify && state !== "idle") send({ cmd: "stop" });
@@ -244,7 +254,12 @@
       if (m.action === "stop") return stop();
     }
     if (m.id !== token) return;
-    if (m.event === "started") { state = state === "paused" ? "paused" : "playing"; render(); }
+    if (m.event === "started") {
+      const s = list[idx];
+      // Use the voice's word timings when they line up one-to-one with our words.
+      s.times = m.words?.length === s.words.length ? m.words : null;
+      state = state === "paused" ? "paused" : "playing"; render();
+    }
     else if (m.event === "progress" && state === "playing") showWord(list[idx], m.t, m.d);
     else if (m.event === "ended") playAt(idx + 1);
     else if (m.event === "error") { stop(); state = "paused"; render(); say("Kokoro voice is not running (systemctl --user start kokoro-reader)"); }
@@ -272,7 +287,7 @@
     if (!b || !readable(b) || b.querySelector(BLOCKS)) return;
     if (hoverBlock !== b) {
       clearTimeout(prefetchTimer);
-      prefetchTimer = setTimeout(() => { const first = sentencesOf(b)[0]; if (first && state === "idle") send({ cmd: "prefetch", text: first.text }); }, 250);
+      prefetchTimer = setTimeout(() => { const first = sentencesOf(b)[0]; if (first && state === "idle") send({ cmd: "prefetch", text: first.req }); }, 250);
     }
     hoverBlock = b;
     const r = b.getBoundingClientRect();
