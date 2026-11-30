@@ -54,8 +54,19 @@
       background:rgba(139,92,246,.30);box-shadow:0 0 0 1px rgba(139,92,246,.45),0 2px 10px rgba(124,58,237,.30);
       transition:transform .14s cubic-bezier(.3,.7,.4,1),width .14s cubic-bezier(.3,.7,.4,1),height .14s,opacity .18s}
     #word.instant{transition:none}
+    #simple{position:fixed;top:16px;right:16px;display:none;align-items:center;gap:8px;padding:6px 6px 6px 14px;
+      max-width:calc(100vw - 32px);box-sizing:border-box;background:#18181b;border-radius:999px;color:#e4e4e7;
+      font:13px/1.3 system-ui,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.4)}
+    #simple.on{display:flex}
+    #simple.err #simple-msg{color:#fcd34d}
+    #simple-btn{width:auto;height:32px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.08);
+      font:600 13px/1 system-ui,sans-serif;color:#c4b5fd;white-space:nowrap}
     @media (prefers-reduced-motion:reduce){#word{transition:opacity .18s}button{transition:none}button:active{transform:none}}
   </style>
+  <div id="simple" role="group" aria-label="Simplified page">
+    <span id="simple-msg" role="status" aria-live="polite"></span>
+    <button id="simple-btn"></button>
+  </div>
   <div id="word"></div>
   <button id="hover" aria-label="Read aloud from here" title="Read aloud from here">${PLAY}</button>
   <div id="bar" role="toolbar" aria-label="Read aloud controls">
@@ -295,6 +306,67 @@
   function blocksInView(sel) {
     return [...document.querySelectorAll(sel)].find((el) => { const r = el.getBoundingClientRect(); return readable(el) && r.bottom > 0 && r.top < innerHeight; });
   }
+
+  // ---------- Simplify: rewrite the page in plain English (ASD-STE100 style) ----------
+  // The local model rewrites one paragraph at a time, starting with what is on screen.
+  // The originals are kept, so the same command puts the page back.
+  const SIMPLE_BLOCKS = "p,li,blockquote,dd,figcaption,td";
+  const simple = new Map(); // block -> { html: original markup, text: rewritten text }
+  let simpleOn = false, simpleRun = 0, simpleHide;
+  function simpleSay(text, btn, err) {
+    clearTimeout(simpleHide);
+    $("simple").className = text ? "on" + (err ? " err" : "") : "";
+    $("simple-msg").textContent = text;
+    $("simple-btn").textContent = btn;
+    $("simple-btn").hidden = !btn;
+  }
+  // A block the reader is in the middle of keeps its words until reading stops.
+  const inUse = (b) => state !== "idle" && list.some((s) => b.contains(s.range.startContainer));
+  async function simplifyPage() {
+    const run = ++simpleRun;
+    simpleOn = true;
+    const words = (b) => (b.innerText.match(/[\p{L}\p{N}]+/gu) || []).length;
+    const all = [...document.querySelectorAll(SIMPLE_BLOCKS)]
+      .filter((b) => readable(b) && !b.querySelector(BLOCKS) && !b.closest("[contenteditable]") && words(b) >= 8);
+    const first = Math.max(0, all.findIndex((b) => b.getBoundingClientRect().bottom > 0));
+    const order = [...all.slice(first), ...all.slice(0, first)];
+    if (!order.length) return simpleSay("Nothing to simplify here", "Close", true);
+    for (let i = 0; i < order.length; i++) {
+      const b = order[i];
+      if (inUse(b)) { order.push(b); await new Promise((r) => setTimeout(r, 1000)); if (run !== simpleRun) return; continue; }
+      if (b.dataset.raSimple === "done") continue;
+      let s = simple.get(b);
+      if (!s) {
+        simpleSay(`Simplifying ${Math.min(i + 1, all.length)} of ${all.length}…`, "Show original");
+        b.dataset.raSimple = "working";
+        const r = await chrome.runtime.sendMessage({ to: "simplify", text: b.innerText.trim() }).catch(() => ({ error: 0 }));
+        if (run !== simpleRun) return;
+        delete b.dataset.raSimple;
+        if (!r?.text) {
+          // No reply at all: the background is an older copy without Simplify (browser not restarted).
+          return simpleSay(!r ? "Read Along was updated: restart the browser or reload it in chrome://extensions"
+            : r.error === 503 ? "Simplify model is not running (systemctl --user start read-along-simplify)"
+            : "Kokoro server is not running (systemctl --user start kokoro-reader)", "Show original", true);
+        }
+        s = { html: b.innerHTML, text: r.text }; simple.set(b, s);
+      }
+      if (inUse(b)) { order.push(b); continue; }
+      b.textContent = s.text; b.dataset.raSimple = "done";
+    }
+    simpleSay("Page simplified", "Show original");
+    simpleHide = setTimeout(() => simpleSay(""), 5000);
+  }
+  function showOriginal() {
+    simpleRun++; simpleOn = false;
+    if (state !== "idle") stop();
+    for (const [b, s] of simple) if (b.dataset.raSimple === "done") b.innerHTML = s.html;
+    document.querySelectorAll("[data-ra-simple]").forEach((b) => delete b.dataset.raSimple);
+    simpleSay("");
+  }
+  chrome.runtime.onMessage.addListener((m) => {
+    if (m.event === "simplify") simpleOn ? showOriginal() : simplifyPage();
+  });
+  $("simple-btn").onclick = () => (simpleOn ? showOriginal() : simpleSay(""));
 
   // ---------- Controls ----------
   $("play").onclick = pauseResume;

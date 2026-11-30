@@ -9,7 +9,14 @@ async function ensureOffscreen() {
 }
 const getTab = async () => (await chrome.storage.session.get("tab")).tab;
 
-chrome.runtime.onMessage.addListener((msg, sender) => {
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg.to === "simplify") {
+    // Pages cannot reach the local server, so the tab asks through here.
+    fetch("http://127.0.0.1:47321/simplify", { method: "POST", body: JSON.stringify({ text: msg.text }) })
+      .then(async (r) => reply(r.ok ? await r.json() : { error: r.status }))
+      .catch(() => reply({ error: 0 }));
+    return true;
+  }
   if (msg.to === "bg") {
     (async () => {
       const tabId = sender.tab.id, prev = await getTab();
@@ -23,8 +30,15 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   }
 });
 
-const toggle = (tab) => tab?.id && chrome.tabs.sendMessage(tab.id, { event: "toggle" }).catch(() => {});
+const tell = (event) => (tab) => tab?.id && chrome.tabs.sendMessage(tab.id, { event }).catch(() => {});
+const toggle = tell("toggle"), simplify = tell("simplify");
 chrome.action.onClicked.addListener(toggle);
 chrome.commands.onCommand.addListener(async (c, tab) => {
-  if (c === "toggle") toggle(tab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
+  tab ??= (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (c === "toggle") toggle(tab);
+  if (c === "simplify") simplify(tab);
 });
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: "simplify", title: "Simplify this page (again for the original)", contexts: ["page", "selection"] });
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => info.menuItemId === "simplify" && simplify(tab));

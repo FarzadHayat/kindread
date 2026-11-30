@@ -1,9 +1,11 @@
 """Local Kokoro TTS for the Chromium read-along extension.
 
 GET /tts?text=...  -> WAV (24 kHz mono) in the voice from ~/.config/kokoro-tts/voice.
+POST /simplify {"text": ...} -> {"text": ...} rewritten in plain English by the local
+  model (read-along-simplify service), which listens on a private socket.
 Only answers the extension (chrome-extension:// origin), so web pages cannot use it.
 """
-import difflib, io, json, os, threading, wave
+import difflib, http.client, io, json, os, socket, threading, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -20,6 +22,42 @@ TIMED = f"{D}/kokoro-v1.0-timed.onnx"
 k = Kokoro(TIMED if os.path.exists(TIMED) else f"{D}/kokoro-v1.0.onnx", f"{D}/voices-v1.0.bin")
 lock = threading.Lock()
 k.create_timed("Ready.", voice="af_heart", speed=1.0, lang="en-us")  # warm up so the first real request is not slow
+
+
+LLM_SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "read-along-llm.sock")
+SIMPLE = """Rewrite the text the user gives you in the style of ASD-STE100 Simplified Technical English, so that it is easy to read and understand.
+
+Rules:
+- Keep the full meaning. Do not add facts, opinions or examples. Do not leave out facts.
+- Write short sentences: 20 words or fewer. Give one idea in each sentence.
+- Use the active voice. Say who or what does the action.
+- Use simple verb tenses: present, past and future.
+- Use common, simple words with one clear meaning. Use the same word for the same thing every time.
+- Do not use idioms, slang, metaphors or phrasal verbs (such as "carry out" or "set up"). Use one-word verbs.
+- Keep articles ("a", "an", "the") and other small words that make the grammar clear.
+- Keep names, numbers, dates, quotes, code and technical terms exactly as they are. If a hard term is necessary, keep it and explain it in simple words the first time.
+- Write in the same language as the text.
+
+Reply with only the rewritten text. Use plain text with no headings, no lists, no Markdown and no comments."""
+
+
+class SockConn(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(LLM_SOCK)
+
+
+def simplify(text):
+    body = json.dumps({"messages": [{"role": "system", "content": SIMPLE}, {"role": "user", "content": text}],
+                       "temperature": 0.2, "max_tokens": 1500})
+    c = SockConn("llm", timeout=300)  # the first request also loads the model
+    c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+    r = c.getresponse()
+    if r.status != 200:
+        raise OSError(f"model {r.status}")
+    out = json.load(r)["choices"][0]["message"]["content"]
+    return " ".join(out.replace("**", "").split())
 
 
 def voice():
@@ -89,9 +127,27 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
+    def from_page(self):
         origin = self.headers.get("Origin", "")
-        if origin and not origin.startswith("chrome-extension://"):
+        return origin and not origin.startswith("chrome-extension://")
+
+    def do_POST(self):
+        if self.from_page():
+            return self.send(403, b"forbidden", "text/plain")
+        if urlparse(self.path).path != "/simplify":
+            return self.send(404, b"not found", "text/plain")
+        try:
+            text = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))["text"].strip()[:6000]
+        except (ValueError, KeyError, AttributeError):
+            return self.send(400, b"bad request", "text/plain")
+        try:
+            out = simplify(text)
+        except OSError as e:  # no socket: the simplify service is not running
+            return self.send(503, str(e).encode(), "text/plain")
+        self.send(200, json.dumps({"text": out}).encode(), "application/json")
+
+    def do_GET(self):
+        if self.from_page():
             return self.send(403, b"forbidden", "text/plain")
         u = urlparse(self.path)
         if u.path == "/config":

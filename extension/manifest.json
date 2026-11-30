@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Read Along (Kokoro)",
-  "version": "1.1.0",
-  "description": "Click any paragraph to hear it in your local Kokoro voice, with the sentence and word highlighted.",
+  "version": "1.2.0",
+  "description": "Click any paragraph to hear it in your local Kokoro voice, with the sentence and word highlighted. Simplify a page into plain English with a local model.",
   "permissions": [
     "offscreen",
-    "storage"
+    "storage",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://127.0.0.1:47321/*"
@@ -26,6 +27,12 @@
         "default": "Alt+Shift+R"
       },
       "description": "Start, pause or resume reading"
+    },
+    "simplify": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Simplify this page into plain English, or show the original"
     }
   },
   "content_scripts": [

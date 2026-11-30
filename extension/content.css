@@ -1,2 +1,7 @@
 /* Current sentence: a soft warm wash. The current word is a gliding pill drawn by content.js. */
 ::highlight(ra-sentence) { background-color: rgba(139, 92, 246, 0.12); }
+/* Simplified paragraphs get a thin bar on their left; the one being rewritten pulses. */
+[data-ra-simple="done"] { box-shadow: -8px 0 0 -5px rgba(139, 92, 246, 0.55); }
+[data-ra-simple="working"] { box-shadow: -8px 0 0 -5px rgba(139, 92, 246, 0.9); animation: ra-pulse 1.2s ease-in-out infinite; }
+@keyframes ra-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { [data-ra-simple="working"] { animation: none; } }

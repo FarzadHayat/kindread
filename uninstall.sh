@@ -13,6 +13,14 @@ if [ -f "$UNIT" ]; then
   echo "Removed the voice server."
 fi
 
+SUNIT="$HOME/.config/systemd/user/read-along-simplify.service"
+if [ -f "$SUNIT" ]; then
+  systemctl --user disable -q --now read-along-simplify || true
+  rm -f "$SUNIT"
+  systemctl --user daemon-reload
+  echo "Removed the simplify service. Your model file is kept."
+fi
+
 if [ -f "$DATA/.installed-by-read-along" ]; then
   rm -rf "$DATA" "$CONF"
   echo "Removed the voice and its settings ($DATA, $CONF)."

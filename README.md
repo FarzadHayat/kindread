@@ -10,6 +10,17 @@ Click any paragraph in Chromium to hear it read aloud by a local [Kokoro](https:
 
 Word highlighting follows the voice's own timing, so numbers and abbreviations ("$1,200", "Dr.") stay in sync.
 
+## Simplify a page
+
+Press **Alt+Shift+S** (or right-click and pick **Simplify this page**) to rewrite the page in plain English, in the style of [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/): short sentences, one idea each, active voice, common words.
+
+- Paragraphs change one at a time, starting with what is on screen. A thin purple bar marks each one.
+- Press it again, or click **Show original**, to put the page back. Switching again is instant.
+- Read Along then reads the simple version aloud.
+- Links inside a rewritten paragraph are not kept. Show the original to use them.
+
+A local model does the rewriting, so this stays offline too. It needs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) and a GGUF instruction model, such as Gemma 4. Put the model's path in `~/.config/kokoro-tts/simplify-model` and run `./install.sh` again. The model loads on first use (about half a minute) and unloads after five idle minutes.
+
 ## Requirements
 
 - Linux with systemd (the voice runs as a user service)
