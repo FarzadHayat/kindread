@@ -82,9 +82,25 @@
       !el.querySelector(BLOCKS) && readable(el));
     return [start, ...after];
   }
+  // Text meant only for screen readers ("opens in a new tab" and the like) is not read.
+  const NEW_TAB = /^\s*[([]?\s*(this link )?(opens|open|will open|link opens) in (a )?new (tab|window)\.?\s*[)\]]?\s*$/i;
+  function srOnly(el) {
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || cs.display === "none") return true;
+    const r = el.getBoundingClientRect();
+    return r.width <= 1 && r.height <= 1 && (cs.overflow === "hidden" || cs.clip !== "auto" || cs.clipPath !== "none");
+  }
+  function unspoken(n) {
+    if (NEW_TAB.test(n.data)) return true;
+    for (let el = n.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (srOnly(el)) return true;
+      if (el.matches(BLOCKS)) break;
+    }
+    return false;
+  }
   function sentencesOf(block) {
     const nodes = [], walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => n.parentElement.closest(SKIP) || !n.data ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+      acceptNode: (n) => !n.data || n.parentElement.closest(SKIP) || unspoken(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
     });
     let full = "";
     for (let n; (n = walker.nextNode()); ) { nodes.push({ n, at: full.length }); full += n.data; }
