@@ -18,9 +18,9 @@
     button{font:600 14px/1 system-ui,sans-serif;border:0;cursor:pointer;color:#fff;background:transparent;
       min-width:40px;height:40px;border-radius:20px;display:grid;place-items:center}
     button:hover{background:rgba(255,255,255,.15)}
-    button:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+    button:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
     #hover{position:fixed;width:32px;min-width:32px;height:32px;background:#1f1f1f;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none}
-    #hover:hover{background:#ffb300;color:#000}
+    #hover:hover{background:#7c3aed}
     #bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:2px;
       padding:4px 6px;background:#1f1f1f;border-radius:24px;box-shadow:0 4px 18px rgba(0,0,0,.4);max-width:calc(100vw - 32px)}
     #rate{min-width:52px;font-variant-numeric:tabular-nums}
@@ -28,10 +28,10 @@
     #msg:empty{display:none}
     svg{width:18px;height:18px;fill:currentColor}
     #word{position:fixed;left:0;top:0;width:0;height:0;border-radius:6px;pointer-events:none;opacity:0;
-      background:rgba(255,184,28,.42);box-shadow:0 0 0 1px rgba(255,160,0,.35),0 2px 8px rgba(255,140,0,.25);
+      background:rgba(139,92,246,.30);box-shadow:0 0 0 1px rgba(139,92,246,.45),0 2px 10px rgba(124,58,237,.30);
       transition:transform .14s cubic-bezier(.3,.7,.4,1),width .14s cubic-bezier(.3,.7,.4,1),height .14s,opacity .18s}
     #word.instant{transition:none}
-    #rate{color:#ffc93c}
+    #rate{color:#c4b5fd}
     @media (prefers-reduced-motion:reduce){#word{transition:opacity .18s}}
   </style>
   <div id="word"></div>
