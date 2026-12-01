@@ -1,6 +1,6 @@
 # Kindread
 
-Click any paragraph in Chromium to hear it read aloud by a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice, with each word highlighted as it is spoken. Reading aloud never leaves your machine.
+Click any paragraph in Chrome, Brave, Edge or Firefox to hear it read aloud by a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice, with each word highlighted as it is spoken. Reading aloud never leaves your machine.
 
 ![Kindread reading a web article, with the current sentence and word highlighted and the player bar at the bottom](assets/screenshot.png)
 
@@ -25,7 +25,7 @@ Claude does the rewriting through [Claude Code](https://claude.com/claude-code) 
 
 - Linux with systemd (the voice runs as a user service)
 - [uv](https://docs.astral.sh/uv/) (it fetches the right Python for you)
-- A Chromium-based browser: Chromium, Chrome, Brave, Edge
+- Chrome, Chromium, Brave, Edge, or Firefox 128 or newer
 - About 400 MB of disk for the voice
 
 ## Install
@@ -38,7 +38,10 @@ cd kindread
 
 This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts the `kindread-voice` user service on `127.0.0.1:47321`. The service only answers the extension, so web pages cannot use it.
 
-Then add the extension: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
+Then add the extension:
+
+- **Chrome, Brave, Edge:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
+- **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it restarts, so load it again after a restart.
 
 Keep the cloned folder where it is: the voice service runs from it. If you move it, run `./install.sh` again.
 
@@ -46,7 +49,7 @@ Keep the cloned folder where it is: the voice service runs from it. If you move 
 
 - **Speed:** the − and + buttons on the bar. It is remembered.
 - **Voice:** put a voice name in `~/.config/kokoro-tts/voice` (default `af_heart`). Names starting with `b` use British English. The [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) has them all.
-- **Shortcut:** Alt+Shift+R is a browser shortcut, not a system one. Change it at `chrome://extensions/shortcuts`.
+- **Shortcut:** Alt+Shift+R is a browser shortcut, not a system one. Change it at `chrome://extensions/shortcuts`, or in Firefox at `about:addons` (gear menu, **Manage Extension Shortcuts**).
 
 If the bar says the voice is not running, start it with `systemctl --user start kindread-voice`.
 
@@ -56,7 +59,7 @@ If the bar says the voice is not running, start it with `systemctl --user start 
 ./uninstall.sh
 ```
 
-This stops and removes the voice service, the downloaded voice and its settings. Then remove Kindread in `chrome://extensions`. If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
+This stops and removes the voice service, the downloaded voice and its settings. Then remove Kindread in `chrome://extensions` (in Firefox, `about:addons`). If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
 
 ## License
 

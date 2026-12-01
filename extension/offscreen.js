@@ -5,7 +5,11 @@ audio.preservesPitch = true;
 const cache = new Map(); // text -> Promise<blob url>
 let seq = 0, cur = 0, paused = false, timer;
 
-const send = (m) => chrome.runtime.sendMessage({ from: "offscreen", ...m });
+// In Firefox this runs inside the background page, which hands events on directly.
+const send = (m) => {
+  m = { from: "offscreen", ...m };
+  globalThis.fromPlayer ? fromPlayer(m) : chrome.runtime.sendMessage(m);
+};
 function load(text) {
   if (!cache.has(text)) {
     // Resolves to { url, words }: words are [start, end] seconds per spoken word.

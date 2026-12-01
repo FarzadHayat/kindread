@@ -1,13 +1,22 @@
-// Relays between the tab that is reading and the offscreen audio player.
+// Relays between the tab that is reading and the audio player. Chrome plays audio in an
+// offscreen page; Firefox has none, so it loads the player into this background page.
+const offscreen = !!chrome.offscreen;
 let creating;
 async function ensureOffscreen() {
-  if (await chrome.offscreen.hasDocument()) return;
+  if (!offscreen || await chrome.offscreen.hasDocument()) return;
   creating ??= chrome.offscreen.createDocument({
     url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Play read-aloud audio",
   });
   await creating; creating = null;
 }
 const getTab = async () => (await chrome.storage.session.get("tab")).tab;
+// The player's events, passed on to the tab that is reading.
+function fromPlayer(msg) {
+  getTab().then((t) => t != null && chrome.tabs.sendMessage(t, msg).catch(() => {}));
+}
+// Firefox unloads an idle background page, which would drop paused audio. Any extension
+// call keeps it awake, so make a cheap one while something is loaded.
+if (!offscreen) setInterval(() => audio.src && getTab(), 20000);
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.to === "simplify") {
@@ -23,11 +32,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (msg.cmd === "play" && prev != null && prev !== tabId) chrome.tabs.sendMessage(prev, { event: "stopped" }).catch(() => {});
       if (msg.cmd === "play") await chrome.storage.session.set({ tab: tabId });
       await ensureOffscreen();
-      chrome.runtime.sendMessage({ ...msg, to: "offscreen" });
+      if (offscreen) chrome.runtime.sendMessage({ ...msg, to: "offscreen" });
+      else handle(msg);
     })();
-  } else if (msg.from === "offscreen") {
-    getTab().then((t) => t != null && chrome.tabs.sendMessage(t, msg).catch(() => {}));
-  }
+  } else if (msg.from === "offscreen") fromPlayer(msg);
 });
 
 const tell = (event) => (tab) => tab?.id && chrome.tabs.sendMessage(tab.id, { event }).catch(() => {});

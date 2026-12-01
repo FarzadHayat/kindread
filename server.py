@@ -3,7 +3,7 @@
 GET /tts?text=...  -> WAV (24 kHz mono) in the voice from ~/.config/kokoro-tts/voice.
 POST /simplify {"text": ...} -> {"text": ...} rewritten in plain English by Claude,
   through the Claude Code CLI and the user's Claude subscription.
-Only answers the extension (chrome-extension:// origin), so web pages cannot use it.
+Only answers the extension (chrome-extension:// or moz-extension:// origin), so web pages cannot use it.
 """
 import difflib, io, json, os, shutil, subprocess, tempfile, threading, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -133,7 +133,7 @@ class H(BaseHTTPRequestHandler):
 
     def from_page(self):
         origin = self.headers.get("Origin", "")
-        return origin and not origin.startswith("chrome-extension://")
+        return origin and not origin.startswith(("chrome-extension://", "moz-extension://"))
 
     def do_POST(self):
         if self.from_page():

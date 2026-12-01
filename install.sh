@@ -55,5 +55,6 @@ command -v claude >/dev/null ||
   echo "To simplify pages, install Claude Code (https://claude.com/claude-code) and sign in with: claude"
 
 echo
-echo "Voice server running. Last step: open chrome://extensions, turn on Developer mode,"
-echo "click Load unpacked and pick: $REPO/extension"
+echo "Voice server running. Last step, add the extension folder: $REPO/extension"
+echo "  Chrome, Brave, Edge: chrome://extensions, turn on Developer mode, click Load unpacked"
+echo "  Firefox: about:debugging#/runtime/this-firefox, click Load Temporary Add-on, pick manifest.json"
