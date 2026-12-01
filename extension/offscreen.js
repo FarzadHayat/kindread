@@ -41,8 +41,10 @@ function meta(title) {
 
 audio.onended = () => { clearInterval(timer); send({ event: "ended", id: cur }); };
 
-chrome.runtime.onMessage.addListener(async (m) => {
-  if (m.to !== "offscreen") return;
+// Not async: newer Chrome treats a returned promise as the reply, which would answer
+// the tab's Simplify request with nothing before the background's real reply.
+chrome.runtime.onMessage.addListener((m) => { if (m.to === "offscreen") handle(m); });
+async function handle(m) {
   if (m.rate) audio.playbackRate = m.rate;
   if (m.cmd === "play") {
     const id = ++seq; cur = m.id; paused = false;
@@ -65,4 +67,4 @@ chrome.runtime.onMessage.addListener(async (m) => {
   } else if (m.cmd === "pause") { paused = true; ms.playbackState = "paused"; audio.pause(); clearInterval(timer); }
   else if (m.cmd === "resume") { paused = false; ms.playbackState = "playing"; if (audio.src) { audio.play(); tick(); } }
   else if (m.cmd === "stop") { seq++; audio.pause(); audio.removeAttribute("src"); audio.load(); ms.metadata = null; ms.playbackState = "none"; clearInterval(timer); trim([]); }
-});
+}

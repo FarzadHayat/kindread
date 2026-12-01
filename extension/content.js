@@ -308,7 +308,7 @@
   }
 
   // ---------- Simplify: rewrite the page in plain English (ASD-STE100 style) ----------
-  // The local model rewrites one paragraph at a time, starting with what is on screen.
+  // Claude rewrites the paragraphs, starting with what is on screen, a few at a time.
   // The originals are kept, so the same command puts the page back.
   const SIMPLE_BLOCKS = "p,li,blockquote,dd,figcaption,td";
   const simple = new Map(); // block -> { html: original markup, text: rewritten text }
@@ -331,6 +331,12 @@
     const first = Math.max(0, all.findIndex((b) => b.getBoundingClientRect().bottom > 0));
     const order = [...all.slice(first), ...all.slice(0, first)];
     if (!order.length) return simpleSay("Nothing to simplify here", "Close", true);
+    // Each rewrite takes a few seconds, so keep the next few asked for while one is applied.
+    const asked = new Map();
+    const ask = (b) => {
+      if (!asked.has(b) && !simple.has(b)) asked.set(b, chrome.runtime.sendMessage({ to: "simplify", text: b.innerText.trim() }).catch(() => ({ error: 0 })));
+      return asked.get(b);
+    };
     for (let i = 0; i < order.length; i++) {
       const b = order[i];
       if (inUse(b)) { order.push(b); await new Promise((r) => setTimeout(r, 1000)); if (run !== simpleRun) return; continue; }
@@ -339,13 +345,15 @@
       if (!s) {
         simpleSay(`Simplifying ${Math.min(i + 1, all.length)} of ${all.length}…`, "Show original");
         b.dataset.raSimple = "working";
-        const r = await chrome.runtime.sendMessage({ to: "simplify", text: b.innerText.trim() }).catch(() => ({ error: 0 }));
+        order.slice(i, i + 4).forEach((n) => n.dataset.raSimple !== "done" && ask(n));
+        const r = await ask(b);
+        asked.delete(b);
         if (run !== simpleRun) return;
         delete b.dataset.raSimple;
         if (!r?.text) {
           // No reply at all: the background is an older copy without Simplify (browser not restarted).
           return simpleSay(!r ? "Kindread was updated: restart the browser or reload it in chrome://extensions"
-            : r.error === 503 ? "Simplify model is not running (systemctl --user start kindread-simplify)"
+            : r.error === 503 ? "Claude could not simplify this. Check that Claude Code is installed and signed in (run claude)"
             : "Kokoro server is not running (systemctl --user start kindread-voice)", "Show original", true);
         }
         s = { html: b.innerHTML, text: r.text }; simple.set(b, s);

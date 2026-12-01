@@ -43,18 +43,16 @@ systemctl --user daemon-reload
 systemctl --user enable -q kindread-voice
 systemctl --user restart kindread-voice
 
-# Optional: simplify pages into plain English with a local model (llama.cpp).
+# Simplify uses Claude through the Claude Code CLI and your Claude subscription.
+# Remove the old local-model service if an earlier install added it.
 SUNIT="$HOME/.config/systemd/user/kindread-simplify.service"
-if command -v llama-server >/dev/null && [ -s "$CONF/simplify-model" ]; then
-  cp "$REPO/kindread-simplify.service" "$SUNIT"
+if [ -f "$SUNIT" ]; then
+  systemctl --user disable -q --now kindread-simplify || true
+  rm -f "$SUNIT"
   systemctl --user daemon-reload
-  systemctl --user enable -q kindread-simplify
-  systemctl --user restart kindread-simplify
-  echo "Simplify model ready: $(cat "$CONF/simplify-model")"
-else
-  echo "To simplify pages, install llama.cpp, put the path of a GGUF model in"
-  echo "$CONF/simplify-model and run install.sh again."
 fi
+command -v claude >/dev/null ||
+  echo "To simplify pages, install Claude Code (https://claude.com/claude-code) and sign in with: claude"
 
 echo
 echo "Voice server running. Last step: open chrome://extensions, turn on Developer mode,"

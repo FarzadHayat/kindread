@@ -1,6 +1,6 @@
 # Kindread
 
-Click any paragraph in Chromium to hear it read aloud by a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice, with each word highlighted as it is spoken. Nothing leaves your machine.
+Click any paragraph in Chromium to hear it read aloud by a local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voice, with each word highlighted as it is spoken. Reading aloud never leaves your machine.
 
 ![Kindread reading a web article, with the current sentence and word highlighted and the player bar at the bottom](assets/screenshot.png)
 
@@ -19,7 +19,7 @@ Press **Alt+Shift+S** (or right-click and pick **Simplify this page**) to rewrit
 - Kindread then reads the simple version aloud.
 - Links inside a rewritten paragraph are not kept. Show the original to use them.
 
-A local model does the rewriting, so this stays offline too. It needs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) and a GGUF instruction model, such as Gemma 4. Put the model's path in `~/.config/kokoro-tts/simplify-model` and run `./install.sh` again. The model loads on first use (about half a minute) and unloads after five idle minutes.
+Claude does the rewriting through [Claude Code](https://claude.com/claude-code) and your Claude subscription, so this part needs the internet. Install Claude Code and sign in once by running `claude`. It uses Claude Haiku by default; to use another model, put its name (such as `sonnet`) in `~/.config/kokoro-tts/claude-model`. Each paragraph is sent to Anthropic to be rewritten.
 
 ## Requirements
 

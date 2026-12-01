@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kindread",
   "version": "1.2.0",
-  "description": "Click any paragraph to hear it in your local Kokoro voice, with the sentence and word highlighted. Simplify a page into plain English with a local model.",
+  "description": "Click any paragraph to hear it in your local Kokoro voice, with the sentence and word highlighted. Simplify a page into plain English with Claude.",
   "permissions": [
     "offscreen",
     "storage",

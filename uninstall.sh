@@ -18,7 +18,7 @@ if [ -f "$SUNIT" ]; then
   systemctl --user disable -q --now kindread-simplify || true
   rm -f "$SUNIT"
   systemctl --user daemon-reload
-  echo "Removed the simplify service. Your model file is kept."
+  echo "Removed the old simplify service."
 fi
 
 if [ -f "$DATA/.installed-by-kindread" ]; then

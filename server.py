@@ -1,11 +1,11 @@
 """Local Kokoro TTS for the Kindread Chromium extension.
 
 GET /tts?text=...  -> WAV (24 kHz mono) in the voice from ~/.config/kokoro-tts/voice.
-POST /simplify {"text": ...} -> {"text": ...} rewritten in plain English by the local
-  model (kindread-simplify service), which listens on a private socket.
+POST /simplify {"text": ...} -> {"text": ...} rewritten in plain English by Claude,
+  through the Claude Code CLI and the user's Claude subscription.
 Only answers the extension (chrome-extension:// origin), so web pages cannot use it.
 """
-import difflib, http.client, io, json, os, socket, threading, wave
+import difflib, io, json, os, shutil, subprocess, tempfile, threading, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -24,7 +24,13 @@ lock = threading.Lock()
 k.create_timed("Ready.", voice="af_heart", speed=1.0, lang="en-us")  # warm up so the first real request is not slow
 
 
-LLM_SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "kindread-llm.sock")
+# Haiku is quick and light on the subscription's usage limits. Override with a model
+# name or alias (such as "sonnet") in ~/.config/kokoro-tts/claude-model.
+def claude_model():
+    try:
+        return open(f"{C}/claude-model").read().strip() or "haiku"
+    except OSError:
+        return "haiku"
 SIMPLE = """Rewrite the text the user gives you in the style of ASD-STE100 Simplified Technical English, so that it is easy to read and understand.
 
 Rules:
@@ -41,23 +47,21 @@ Rules:
 Reply with only the rewritten text. Use plain text with no headings, no lists, no Markdown and no comments."""
 
 
-class SockConn(http.client.HTTPConnection):
-    def connect(self):
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.settimeout(self.timeout)
-        self.sock.connect(LLM_SOCK)
-
-
 def simplify(text):
-    body = json.dumps({"messages": [{"role": "system", "content": SIMPLE}, {"role": "user", "content": text}],
-                       "temperature": 0.2, "max_tokens": 1500})
-    c = SockConn("llm", timeout=300)  # the first request also loads the model
-    c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
-    r = c.getresponse()
-    if r.status != 200:
-        raise OSError(f"model {r.status}")
-    out = json.load(r)["choices"][0]["message"]["content"]
-    return " ".join(out.replace("**", "").split())
+    claude = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+    # No tools, MCP servers, settings or hooks: just one plain answer, as fast as possible.
+    # The empty temporary folder keeps any project CLAUDE.md out of the prompt.
+    with tempfile.TemporaryDirectory() as cwd:
+        try:
+            r = subprocess.run([claude, "-p", "--model", claude_model(), "--system-prompt", SIMPLE,
+                                "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                                "--no-session-persistence", "--disable-slash-commands"],
+                               input=text, capture_output=True, text=True, timeout=120, cwd=cwd)
+        except subprocess.TimeoutExpired:
+            raise OSError("Claude took too long")
+    if r.returncode != 0 or not r.stdout.strip():
+        raise OSError((r.stderr or r.stdout).strip()[-300:] or "claude failed")
+    return " ".join(r.stdout.replace("**", "").split())
 
 
 def voice():
@@ -142,7 +146,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(400, b"bad request", "text/plain")
         try:
             out = simplify(text)
-        except OSError as e:  # no socket: the simplify service is not running
+        except OSError as e:  # Claude Code is missing, signed out or out of usage
             return self.send(503, str(e).encode(), "text/plain")
         self.send(200, json.dumps({"text": out}).encode(), "application/json")
 
