@@ -4,6 +4,8 @@ Click any paragraph in Chrome, Brave, Edge or Firefox to hear it read aloud by a
 
 ![Kindread reading a web article, with the current sentence and word highlighted and the player bar at the bottom](assets/screenshot.png)
 
+[Watch the 40 second demo](assets/demo.mp4)
+
 - Hover a paragraph and click the play button beside it, or press **Alt+Shift+R** (or the toolbar icon) to read from your selection or the top of the article.
 - The current sentence and word are highlighted, and the page scrolls along.
 - Click any sentence while reading to jump to it. The bar at the bottom has previous, pause, next, speed and stop. Media keys work too.
