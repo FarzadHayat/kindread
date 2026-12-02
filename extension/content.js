@@ -301,7 +301,7 @@
     }
     else if (m.event === "progress" && state === "playing") showWord(list[idx], m.t, m.d);
     else if (m.event === "ended") playAt(idx + 1);
-    else if (m.event === "error") { stop(); state = "paused"; render(); say("Kokoro voice is not running (systemctl --user start kindread-voice)"); }
+    else if (m.event === "error") { stop(); state = "paused"; render(); say("Kokoro voice is not running. Run the Kindread installer again to start it"); }
   });
   function blocksInView(sel) {
     return [...document.querySelectorAll(sel)].find((el) => { const r = el.getBoundingClientRect(); return readable(el) && r.bottom > 0 && r.top < innerHeight; });
@@ -354,7 +354,7 @@
           // No reply at all: the background is an older copy without Simplify (browser not restarted).
           return simpleSay(!r ? "Kindread was updated: restart the browser or reload it in chrome://extensions"
             : r.error === 503 ? "Claude could not simplify this. Check that Claude Code is installed and signed in (run claude)"
-            : "Kokoro server is not running (systemctl --user start kindread-voice)", "Show original", true);
+            : "Kokoro voice is not running. Run the Kindread installer again to start it", "Show original", true);
         }
         s = { html: b.innerHTML, text: r.text }; simple.set(b, s);
       }

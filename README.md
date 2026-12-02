@@ -25,12 +25,14 @@ Claude does the rewriting through [Claude Code](https://claude.com/claude-code) 
 
 ## Requirements
 
-- Linux with systemd (the voice runs as a user service)
+- Linux, macOS or Windows 10 and newer
 - [uv](https://docs.astral.sh/uv/) (it fetches the right Python for you)
 - Chrome, Chromium, Brave, Edge, or Firefox 128 or newer
 - About 400 MB of disk for the voice
 
 ## Install
+
+On Linux and macOS:
 
 ```sh
 git clone https://github.com/FarzadHayat/kindread.git
@@ -38,7 +40,15 @@ cd kindread
 ./install.sh
 ```
 
-This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts the `kindread-voice` user service on `127.0.0.1:47321`. The service only answers the extension, so web pages cannot use it.
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/FarzadHayat/kindread.git
+cd kindread
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts it on `127.0.0.1:47321`. It starts again by itself each time you log in. The voice only answers the extension, so web pages cannot use it.
 
 Then add the extension:
 
@@ -53,7 +63,7 @@ Keep the cloned folder where it is: the voice service runs from it. If you move 
 - **Voice:** put a voice name in `~/.config/kokoro-tts/voice` (default `af_heart`). Names starting with `b` use British English. The [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) has them all.
 - **Shortcut:** Alt+Shift+R is a browser shortcut, not a system one. Change it at `chrome://extensions/shortcuts`, or in Firefox at `about:addons` (gear menu, **Manage Extension Shortcuts**).
 
-If the bar says the voice is not running, start it with `systemctl --user start kindread-voice`.
+If the bar says the voice is not running, run the installer again. It keeps what is already downloaded and only restarts the voice.
 
 ## Uninstall
 
@@ -61,7 +71,9 @@ If the bar says the voice is not running, start it with `systemctl --user start 
 ./uninstall.sh
 ```
 
-This stops and removes the voice service, the downloaded voice and its settings. Then remove Kindread in `chrome://extensions` (in Firefox, `about:addons`). If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
+On Windows: `powershell -ExecutionPolicy Bypass -File uninstall.ps1`.
+
+This stops and removes the voice, the downloaded voice files and their settings. Then remove Kindread in `chrome://extensions` (in Firefox, `about:addons`). If `~/.local/share/kokoro-tts` existed before you installed, it is kept, because other tools may use it.
 
 ## License
 

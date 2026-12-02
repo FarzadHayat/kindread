@@ -48,7 +48,7 @@ Reply with only the rewritten text. Use plain text with no headings, no lists, n
 
 
 def simplify(text):
-    claude = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+    claude = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude" + (".exe" if os.name == "nt" else ""))
     # No tools, MCP servers, settings or hooks: just one plain answer, as fast as possible.
     # The empty temporary folder keeps any project CLAUDE.md out of the prompt.
     with tempfile.TemporaryDirectory() as cwd:
@@ -56,7 +56,8 @@ def simplify(text):
             r = subprocess.run([claude, "-p", "--model", claude_model(), "--system-prompt", SIMPLE,
                                 "--tools", "", "--strict-mcp-config", "--setting-sources", "",
                                 "--no-session-persistence", "--disable-slash-commands"],
-                               input=text, capture_output=True, text=True, timeout=120, cwd=cwd)
+                               input=text, capture_output=True, text=True, encoding="utf-8", timeout=120, cwd=cwd,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # no console flash on Windows
         except subprocess.TimeoutExpired:
             raise OSError("Claude took too long")
     if r.returncode != 0 or not r.stdout.strip():
