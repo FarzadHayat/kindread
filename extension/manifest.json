@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kindread",
   "version": "1.3.0",
-  "description": "Click any paragraph to hear it in your local Kokoro voice, with the sentence and word highlighted. Simplify a page into plain English with Claude.",
+  "description": "Click any paragraph to hear it read aloud with local Kokoro, ElevenLabs, or a custom voice server, with the sentence and word highlighted.",
   "permissions": [
     "offscreen",
     "storage",
@@ -11,12 +11,17 @@
   "host_permissions": [
     "http://127.0.0.1:47321/*"
   ],
+  "optional_host_permissions": [
+    "https://api.elevenlabs.io/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "background": {
-    "service_worker": "background.js",
-    "scripts": [
-      "offscreen.js",
-      "background.js"
-    ]
+    "service_worker": "background.js"
   },
   "action": {
     "default_title": "Read this page aloud (Alt+Shift+R)",

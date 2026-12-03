@@ -1,16 +1,14 @@
-"""Local Kokoro TTS for the Kindread Chromium extension.
+"""Local TTS server for the Kindread browser extension.
 
-GET /tts?text=...  -> WAV (24 kHz mono) in the voice from ~/.config/kokoro-tts/voice.
+GET /tts?text=...  -> Audio (WAV from local Kokoro by default, or forwarded from an
+  OpenAI-compatible /v1/audio/speech server when ~/.config/kokoro-tts/tts-url is set).
 POST /simplify {"text": ...} -> {"text": ...} rewritten in plain English by Claude,
   through the Claude Code CLI and the user's Claude subscription.
 Only answers the extension (chrome-extension:// or moz-extension:// origin), so web pages cannot use it.
 """
-import difflib, io, json, os, shutil, subprocess, tempfile, threading, wave
+import difflib, io, json, os, shutil, subprocess, tempfile, threading, urllib.error, urllib.request, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
-
-import numpy as np
-from kokoro_onnx import Kokoro
 
 D = os.path.expanduser("~/.local/share/kokoro-tts")
 C = os.path.expanduser("~/.config/kokoro-tts")
@@ -19,18 +17,31 @@ PORT = 47321
 # timings for the highlight. Make it with add-duration-output.py; without it,
 # the extension estimates word timing instead.
 TIMED = f"{D}/kokoro-v1.0-timed.onnx"
-k = Kokoro(TIMED if os.path.exists(TIMED) else f"{D}/kokoro-v1.0.onnx", f"{D}/voices-v1.0.bin")
+_k = None
 lock = threading.Lock()
-k.create_timed("Ready.", voice="af_heart", speed=1.0, lang="en-us")  # warm up so the first real request is not slow
+
+
+def read_conf(name, default=""):
+    try:
+        with open(f"{C}/{name}", encoding="utf-8") as f:
+            return f.read().strip() or default
+    except OSError:
+        return default
+
+
+def get_kokoro():
+    global _k
+    if _k is None:
+        from kokoro_onnx import Kokoro
+        model = TIMED if os.path.exists(TIMED) else f"{D}/kokoro-v1.0.onnx"
+        _k = Kokoro(model, f"{D}/voices-v1.0.bin")
+    return _k
 
 
 # Haiku is quick and light on the subscription's usage limits. Override with a model
 # name or alias (such as "sonnet") in ~/.config/kokoro-tts/claude-model.
 def claude_model():
-    try:
-        return open(f"{C}/claude-model").read().strip() or "haiku"
-    except OSError:
-        return "haiku"
+    return read_conf("claude-model", "haiku")
 SIMPLE = """Rewrite the text the user gives you in the style of ASD-STE100 Simplified Technical English, so that it is easy to read and understand.
 
 Rules:
@@ -65,21 +76,80 @@ def simplify(text):
     return " ".join(r.stdout.replace("**", "").split())
 
 
-def voice():
-    try:
-        return open(f"{C}/voice").read().strip() or "af_heart"
-    except OSError:
-        return "af_heart"
+def voice(default="af_heart"):
+    return read_conf("voice", default)
+
+
+def tts_url():
+    return read_conf("tts-url")
+
+
+def tts_model():
+    return read_conf("tts-model", "tts-1")
 
 
 def speed():
     try:
-        return min(3.0, max(0.5, float(open(f"{C}/speed").read().strip())))
+        return min(3.0, max(0.5, float(read_conf("speed"))))
     except Exception:
         return 1.0
 
 
-def word_times(spoken, page_words, lang):
+def speech_endpoint(raw):
+    url = raw.strip().rstrip("/")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise OSError("Invalid tts-url (use http:// or https://)")
+    path = parsed.path.rstrip("/")
+    if path.endswith("/audio/speech"):
+        return url
+    if path.endswith("/v1"):
+        return f"{url}/audio/speech"
+    return f"{url}/v1/audio/speech"
+
+
+def guess_audio_type(data):
+    if data[:4] == b"OggS":
+        return "audio/ogg"
+    if data[:4] == b"fLaC":
+        return "audio/flac"
+    if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg"
+    return "audio/wav"
+
+
+def speak_remote(url, text, voice_name, model):
+    endpoint = speech_endpoint(url)
+    payload = json.dumps({
+        "model": model,
+        "input": text,
+        "voice": voice_name,
+        "response_format": "wav",
+    }).encode()
+    headers = {"Content-Type": "application/json", "Accept": "audio/*"}
+    if api_key := os.environ.get("KINDREAD_TTS_API_KEY", "").strip():
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(endpoint, data=payload, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            audio = resp.read()
+    except urllib.error.HTTPError as e:
+        code = e.code
+        e.close()
+        raise OSError(f"TTS server returned {code} (check tts-model and voice)")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise OSError(f"Could not reach TTS server at {endpoint}")
+    if ctype.startswith("text/") or ctype == "application/json":
+        raise OSError("TTS server returned text instead of audio (check tts-url)")
+    if not audio:
+        raise OSError("TTS server returned empty audio")
+    if not ctype or ctype == "application/octet-stream":
+        ctype = guess_audio_type(audio)
+    return audio, ctype
+
+
+def word_times(k, spoken, page_words, lang):
     """[start, end] seconds for each of the page's words, from the per-sound timings.
 
     The voice can say more words than the page shows ("$1,200" is "one thousand two
@@ -167,11 +237,26 @@ class H(BaseHTTPRequestHandler):
             page_words = []
         if not text:
             return self.send(400, b"no text", "text/plain")
-        v = voice()
+        req_voice = (q.get("voice") or [""])[0].strip()
+        if url := tts_url():
+            try:
+                audio, ctype = speak_remote(url, text, req_voice or voice("alloy"), tts_model())
+            except OSError as e:
+                return self.send(502, str(e).encode(), "text/plain")
+            return self.send(200, audio, ctype, {
+                "X-Words": "[]", "Access-Control-Expose-Headers": "X-Words"})
+        v = req_voice or voice()
         lang = "en-gb" if v.startswith("b") else "en-us"
-        with lock:
-            samples, rate, spoken = k.create_timed(text, voice=v, speed=1.0, lang=lang)
-            times = word_times(spoken, page_words, lang) if k.has_timings else []
+        try:
+            import numpy as np
+            with lock:
+                k = get_kokoro()
+                samples, rate, spoken = k.create_timed(text, voice=v, speed=1.0, lang=lang)
+                times = word_times(k, spoken, page_words, lang) if k.has_timings else []
+        except (ValueError, KeyError):
+            return self.send(400, f"Unknown Kokoro voice: {v}".encode(), "text/plain")
+        except (OSError, ImportError, RuntimeError) as e:
+            return self.send(503, f"Kokoro voice unavailable: {e}".encode(), "text/plain")
         pcm = (np.clip(samples, -1, 1) * 32767).astype(np.int16).tobytes()
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
@@ -180,4 +265,8 @@ class H(BaseHTTPRequestHandler):
             "X-Words": json.dumps(times), "Access-Control-Expose-Headers": "X-Words"})
 
 
-ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+if __name__ == "__main__":
+    if not tts_url():
+        # Warm up Kokoro so the first real request is not slow.
+        get_kokoro().create_timed("Ready.", voice="af_heart", speed=1.0, lang="en-us")
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

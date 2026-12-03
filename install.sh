@@ -94,4 +94,4 @@ command -v claude >/dev/null ||
 echo
 echo "Voice server running. Last step, add the extension folder: $REPO/extension"
 echo "  Chrome, Brave, Edge: chrome://extensions, turn on Developer mode, click Load unpacked"
-echo "  Firefox: about:debugging#/runtime/this-firefox, click Load Temporary Add-on, pick manifest.json"
+echo "  Firefox: about:debugging#/runtime/this-firefox, click Load Temporary Add-on, pick manifest.firefox.json"

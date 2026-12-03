@@ -53,14 +53,18 @@ This downloads the Kokoro voice to `~/.local/share/kokoro-tts` and starts it on 
 Then add the extension:
 
 - **Chrome, Brave, Edge:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
-- **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it restarts, so load it again after a restart.
+- **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `extension/manifest.firefox.json`. Firefox removes it when it restarts, so load it again after a restart.
 
 Keep the cloned folder where it is: the voice service runs from it. If you move it, run `./install.sh` again.
 
 ## Settings
 
+Open **Kindread settings** in the browser (right-click the toolbar icon and pick **Kindread settings** / **Options**, or click the gear icon on the player bar) to configure everything without editing files:
+
+- **Local Kokoro (default):** free, private, exact word highlighting. Pick a voice in settings or leave it blank to use `~/.config/kokoro-tts/voice` (default `af_heart`). Names starting with `b` use British English. The [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) has them all.
+- **ElevenLabs:** cloud voices with exact word highlighting and no local install needed. Load just the `extension` folder in your browser, open Kindread settings, paste your ElevenLabs API key, and click **Load voices**. Hover prefetching is turned off automatically to save credits.
+- **Custom TTS server:** point Kindread at any OpenAI-compatible `/v1/audio/speech` server (such as Speaches, OpenedAI-Speech, Kokoro-FastAPI, or a Piper wrapper), either in Kindread settings (no local Kindread server needed) or on disk via `~/.config/kokoro-tts/tts-url` and `~/.config/kokoro-tts/tts-model`. Uses estimated word timing.
 - **Speed:** the − and + buttons on the bar. It is remembered.
-- **Voice:** put a voice name in `~/.config/kokoro-tts/voice` (default `af_heart`). Names starting with `b` use British English. The [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) has them all.
 - **Shortcut:** Alt+Shift+R is a browser shortcut, not a system one. Change it at `chrome://extensions/shortcuts`, or in Firefox at `about:addons` (gear menu, **Manage Extension Shortcuts**).
 
 If the bar says the voice is not running, run the installer again. It keeps what is already downloaded and only restarts the voice.

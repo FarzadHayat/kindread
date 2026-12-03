@@ -1,0 +1,82 @@
+{
+  "manifest_version": 3,
+  "name": "Kindread",
+  "version": "1.3.0",
+  "description": "Click any paragraph to hear it read aloud with local Kokoro, ElevenLabs, or a custom voice server, with the sentence and word highlighted.",
+  "permissions": [
+    "offscreen",
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:47321/*"
+  ],
+  "optional_host_permissions": [
+    "https://api.elevenlabs.io/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "scripts": [
+      "tts.js",
+      "offscreen.js",
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "Read this page aloud (Alt+Shift+R)",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "commands": {
+    "toggle": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Start, pause or resume reading"
+    },
+    "simplify": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Simplify this page into plain English, or show the original"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "kindread@farzadhayat.dev",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

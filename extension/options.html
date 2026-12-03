@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Kindread settings</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      --bg-light: #fafafa;
+      --bg-dark: #111113;
+      --surface-light: #ffffff;
+      --surface-dark: #18181b;
+      --text-light: #18181b;
+      --text-dark: #f4f4f5;
+      --muted-light: #52525b;
+      --muted-dark: #a1a1aa;
+      --border-light: #d4d4d8;
+      --border-dark: #3f3f46;
+      --accent-light: #6d28d9;
+      --accent-dark: #a78bfa;
+      --accent-bg-light: #7c3aed;
+      --accent-bg-dark: #7c3aed;
+      --accent-hover-light: #6d28d9;
+      --accent-hover-dark: #8b5cf6;
+      --accent-soft-light: #f5f3ff;
+      --accent-soft-dark: #241b3a;
+      --error-light: #b91c1c;
+      --error-dark: #fca5a5;
+      --error-bg-light: #fef2f2;
+      --error-bg-dark: #2c1518;
+      --ok-light: #15803d;
+      --ok-dark: #86efac;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-bg: var(--accent-bg-light);
+      --accent-hover: var(--accent-hover-light);
+      --accent-soft: var(--accent-soft-light);
+      --error: var(--error-light);
+      --error-bg: var(--error-bg-light);
+      --ok: var(--ok-light);
+
+      @media (prefers-color-scheme: dark) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-bg: var(--accent-bg-dark);
+        --accent-hover: var(--accent-hover-dark);
+        --accent-soft: var(--accent-soft-dark);
+        --error: var(--error-dark);
+        --error-bg: var(--error-bg-dark);
+        --ok: var(--ok-dark);
+      }
+
+      @supports (color: light-dark(white, black)) {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-bg: light-dark(var(--accent-bg-light), var(--accent-bg-dark));
+        --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+        --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+        --error: light-dark(var(--error-light), var(--error-dark));
+        --error-bg: light-dark(var(--error-bg-light), var(--error-bg-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+      }
+
+      accent-color: var(--accent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem 3rem;
+      background: var(--bg);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, -apple-system, sans-serif;
+    }
+
+    main {
+      max-width: 36rem;
+      margin-inline: auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-block-end: 1.5rem;
+    }
+
+    header img {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.375rem;
+      line-height: 1.25;
+      font-weight: 650;
+    }
+
+    .subtitle {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.9375rem;
+    }
+
+    fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0 0 1.5rem;
+    }
+
+    legend {
+      padding: 0;
+      margin-block-end: 0.75rem;
+      font-size: 0.9375rem;
+      font-weight: 600;
+    }
+
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+
+    .choice {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.875rem 1rem;
+      min-height: 48px;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      background: var(--surface);
+      cursor: pointer;
+    }
+
+    .choice:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .choice input[type="radio"] {
+      margin: 0.2rem 0 0;
+      width: 1.125rem;
+      height: 1.125rem;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .choice-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+    }
+
+    .choice-title {
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .choice-desc {
+      color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+
+    .panel {
+      padding: 1.25rem;
+      margin-block-end: 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      background: var(--surface);
+    }
+
+    .panel[hidden] { display: none; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .field:last-child { margin-block-end: 0; }
+
+    .field > label {
+      font-weight: 600;
+      font-size: 0.9375rem;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+
+    .hint a {
+      color: var(--accent);
+      text-underline-offset: 2px;
+    }
+
+    .row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: stretch;
+      flex-wrap: wrap;
+    }
+
+    .row > input,
+    .row > select {
+      flex: 1 1 12rem;
+      min-width: 0;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="password"],
+    select {
+      width: 100%;
+      min-height: 48px;
+      padding: 0.625rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: max(1rem, 1em);
+    }
+
+    :is(input[type="text"], input[type="url"], input[type="password"], select):focus-visible,
+    button:focus-visible,
+    a:focus-visible,
+    input[type="radio"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    :is(input[type="text"], input[type="url"], input[type="password"], select):user-invalid {
+      border-color: var(--error);
+      background: var(--error-bg);
+    }
+
+    .error-msg {
+      display: none;
+      color: var(--error);
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+
+    .field:has(:user-invalid) .error-msg {
+      display: block;
+    }
+
+    button {
+      min-height: 48px;
+      padding: 0.625rem 1.125rem;
+      border-radius: 0.5rem;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      border: 0;
+      background: var(--accent-bg);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    #status {
+      min-height: 1.5rem;
+      margin: 1rem 0 0;
+      font-size: 0.9375rem;
+    }
+
+    #status.ok { color: var(--ok); }
+    #status.err { color: var(--error); }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/icon-48.png" alt="" width="32" height="32">
+      <div>
+        <h1>Kindread settings</h1>
+        <p class="subtitle">Choose which voice reads pages aloud. Changes apply right away.</p>
+      </div>
+    </header>
+
+    <form id="settings-form">
+      <fieldset>
+        <legend>Voice engine</legend>
+        <div class="choices">
+          <label class="choice" for="provider-kokoro">
+            <input type="radio" id="provider-kokoro" name="provider" value="kokoro" checked>
+            <span class="choice-text">
+              <span class="choice-title">Local Kokoro (default)</span>
+              <span class="choice-desc">Free, private, exact word highlighting. Runs on your computer.</span>
+            </span>
+          </label>
+
+          <label class="choice" for="provider-elevenlabs">
+            <input type="radio" id="provider-elevenlabs" name="provider" value="elevenlabs">
+            <span class="choice-text">
+              <span class="choice-title">ElevenLabs</span>
+              <span class="choice-desc">Cloud voices with exact word highlighting. No local install needed. Hover prefetch is turned off to save credits.</span>
+            </span>
+          </label>
+
+          <label class="choice" for="provider-openai">
+            <input type="radio" id="provider-openai" name="provider" value="openai">
+            <span class="choice-text">
+              <span class="choice-title">Custom TTS server</span>
+              <span class="choice-desc">Any OpenAI-compatible server (/v1/audio/speech), local or remote. Uses estimated word highlighting.</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <section id="panel-kokoro" class="panel" aria-label="Local Kokoro settings">
+        <div class="field">
+          <label for="kokoro-voice">Voice (optional)</label>
+          <span id="kokoro-voice-hint" class="hint">
+            Leave blank to use your config file (<code>af_heart</code> by default). Names starting with <code>b</code> use British English.
+            <a href="https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md" target="_blank" rel="noreferrer">See all Kokoro voices</a>.
+          </span>
+          <input
+            type="text"
+            id="kokoro-voice"
+            name="kokoroVoice"
+            list="kokoro-voices"
+            placeholder="af_heart"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="kokoro-voice-hint"
+          >
+          <datalist id="kokoro-voices">
+            <option value="af_heart"></option>
+            <option value="af_bella"></option>
+            <option value="af_nova"></option>
+            <option value="af_sarah"></option>
+            <option value="af_sky"></option>
+            <option value="am_adam"></option>
+            <option value="am_michael"></option>
+            <option value="bf_emma"></option>
+            <option value="bf_isabella"></option>
+            <option value="bm_george"></option>
+            <option value="bm_lewis"></option>
+          </datalist>
+        </div>
+      </section>
+
+      <section id="panel-elevenlabs" class="panel" aria-label="ElevenLabs settings" hidden>
+        <div class="field">
+          <label for="eleven-api-key">API key <span aria-hidden="true">*</span></label>
+          <span id="eleven-key-hint" class="hint">
+            Stored only in this browser. Get one from
+            <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noreferrer">ElevenLabs API keys</a>.
+          </span>
+          <div class="row">
+            <input
+              type="password"
+              id="eleven-api-key"
+              name="elevenApiKey"
+              required
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="eleven-key-hint"
+              data-error="eleven-key-error"
+            >
+            <button type="button" class="btn-secondary toggle-secret" data-target="eleven-api-key" aria-pressed="false" aria-label="Show ElevenLabs API key">Show</button>
+          </div>
+          <div id="eleven-key-error" class="error-msg">Error: Enter your ElevenLabs API key.</div>
+        </div>
+
+        <div class="field">
+          <label for="eleven-voice-select">Voice</label>
+          <span id="eleven-voice-hint" class="hint">Click Load voices to list the voices in your account, or paste a voice ID below.</span>
+          <div class="row">
+            <select id="eleven-voice-select" name="elevenVoiceSelect" aria-describedby="eleven-voice-hint">
+              <option value="__manual__">Enter voice ID manually</option>
+            </select>
+            <button type="button" id="load-eleven-voices" class="btn-secondary">Load voices</button>
+          </div>
+        </div>
+
+        <div class="field" id="eleven-manual-wrap">
+          <label for="eleven-voice-id">Voice ID</label>
+          <span id="eleven-voice-id-hint" class="hint">Leave blank on save to automatically pick the first voice from your account.</span>
+          <input
+            type="text"
+            id="eleven-voice-id"
+            name="elevenVoiceId"
+            placeholder="Paste a voice ID or click Load voices"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="eleven-voice-id-hint"
+          >
+        </div>
+
+        <div class="field">
+          <label for="eleven-model">Model</label>
+          <select id="eleven-model" name="elevenModel">
+            <option value="eleven_flash_v2_5">Flash v2.5 (fastest, 32 languages)</option>
+            <option value="eleven_turbo_v2_5">Turbo v2.5 (balanced)</option>
+            <option value="eleven_multilingual_v2">Multilingual v2 (richest voice, slower)</option>
+          </select>
+        </div>
+      </section>
+
+      <section id="panel-openai" class="panel" aria-label="Custom TTS server settings" hidden>
+        <div class="field">
+          <label for="openai-url">Server URL <span aria-hidden="true">*</span></label>
+          <span id="openai-url-hint" class="hint">Base URL (for example <code>http://127.0.0.1:8880</code>) or full <code>/v1/audio/speech</code> URL. Hover prefetch stays off for non-local URLs.</span>
+          <input
+            type="url"
+            id="openai-url"
+            name="openaiUrl"
+            required
+            placeholder="http://127.0.0.1:8880"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="openai-url-hint"
+            data-error="openai-url-error"
+          >
+          <div id="openai-url-error" class="error-msg">Error: Enter a valid URL starting with http:// or https://.</div>
+        </div>
+
+        <div class="field">
+          <label for="openai-model">Model</label>
+          <span id="openai-model-hint" class="hint">Sent as the <code>model</code> field (default: <code>tts-1</code>).</span>
+          <input
+            type="text"
+            id="openai-model"
+            name="openaiModel"
+            placeholder="tts-1"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="openai-model-hint"
+          >
+        </div>
+
+        <div class="field">
+          <label for="openai-voice">Voice</label>
+          <span id="openai-voice-hint" class="hint">Sent as the <code>voice</code> field (default: <code>alloy</code>).</span>
+          <input
+            type="text"
+            id="openai-voice"
+            name="openaiVoice"
+            placeholder="alloy"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="openai-voice-hint"
+          >
+        </div>
+
+        <div class="field">
+          <label for="openai-api-key">API key (optional)</label>
+          <span id="openai-key-hint" class="hint">Only needed if your server requires a Bearer token. Stored only in this browser.</span>
+          <div class="row">
+            <input
+              type="password"
+              id="openai-api-key"
+              name="openaiApiKey"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="openai-key-hint"
+            >
+            <button type="button" class="btn-secondary toggle-secret" data-target="openai-api-key" aria-pressed="false" aria-label="Show server API key">Show</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button type="submit" id="save-btn" class="btn-primary">Save settings</button>
+        <button type="button" id="test-btn" class="btn-secondary">Test voice</button>
+      </div>
+
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+
+  <script src="tts.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

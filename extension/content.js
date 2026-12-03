@@ -21,6 +21,7 @@
   const NEXT = icon('<path class="s" d="M6 6.5v11l8.5-5.5z"/><path d="M18 6v12"/>');
   const MINUS = icon('<path d="M6 12h12"/>');
   const PLUS = icon('<path d="M6 12h12M12 6v12"/>');
+  const SETTINGS = icon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>');
   const CLOSE = icon('<path d="M7 7l10 10M17 7 7 17"/>');
   root.innerHTML = `<style>
     :host{all:initial}
@@ -81,6 +82,7 @@
     </div>
     <span id="msg" role="status" aria-live="polite"></span>
     <span class="sep" aria-hidden="true"></span>
+    <button id="settings" class="sm" aria-label="Kindread settings" title="Kindread settings">${SETTINGS}</button>
     <button id="stop" aria-label="Stop reading" title="Stop reading">${CLOSE}</button>
   </div>`;
   const $ = (id) => root.getElementById(id);
@@ -301,7 +303,10 @@
     }
     else if (m.event === "progress" && state === "playing") showWord(list[idx], m.t, m.d);
     else if (m.event === "ended") playAt(idx + 1);
-    else if (m.event === "error") { stop(); state = "paused"; render(); say("Kokoro voice is not running. Run the Kindread installer again to start it"); }
+    else if (m.event === "error") {
+      stop(); state = "paused"; render();
+      say(m.message?.startsWith("server:") ? m.message.slice(7) : "Kokoro voice is not running. Run the installer or open settings");
+    }
   });
   function blocksInView(sel) {
     return [...document.querySelectorAll(sel)].find((el) => { const r = el.getBoundingClientRect(); return readable(el) && r.bottom > 0 && r.top < innerHeight; });
@@ -378,6 +383,7 @@
 
   // ---------- Controls ----------
   $("play").onclick = pauseResume;
+  $("settings").onclick = () => chrome.runtime.sendMessage({ to: "options" }).catch(() => {});
   $("stop").onclick = () => stop();
   $("prev").onclick = () => playAt(Math.max(0, idx - 1));
   $("next").onclick = () => playAt(idx + 1);

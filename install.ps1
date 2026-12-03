@@ -70,4 +70,4 @@ if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
 Write-Host ''
 Write-Host "Voice server running. Last step, add the extension folder: $Repo\extension"
 Write-Host '  Chrome, Brave, Edge: chrome://extensions, turn on Developer mode, click Load unpacked'
-Write-Host '  Firefox: about:debugging#/runtime/this-firefox, click Load Temporary Add-on, pick manifest.json'
+Write-Host '  Firefox: about:debugging#/runtime/this-firefox, click Load Temporary Add-on, pick manifest.firefox.json'
