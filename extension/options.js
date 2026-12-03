@@ -11,6 +11,9 @@
     elevenlabs: $("preview-eleven-voice"),
     openai: $("preview-openai-voice"),
   };
+  const kokoroVoiceSelect = $("kokoro-voice-select");
+  const kokoroVoiceIdInput = $("kokoro-voice-id");
+  const kokoroManualWrap = $("kokoro-manual-wrap");
   const voiceSelect = $("eleven-voice-select");
   const voiceIdInput = $("eleven-voice-id");
   const manualWrap = $("eleven-manual-wrap");
@@ -21,6 +24,7 @@
   };
 
   let cachedVoices = [];
+  let serverDefaultVoice = "";
   let sampleAudio = null;
   let sampleUrl = null;
   let sampleKind = "";
@@ -42,8 +46,76 @@
       panel.hidden = !on;
       panel.querySelectorAll("input, select, button").forEach((el) => { el.disabled = !on; });
     }
+    updateKokoroManualVisibility();
     updateManualVoiceVisibility();
     updatePreviewButtons();
+  }
+
+  function defaultKokoroOptionLabel() {
+    return serverDefaultVoice
+      ? `Default: ${KindreadTTS.kokoroVoiceLabel(serverDefaultVoice)}`
+      : "Default (from config file)";
+  }
+
+  function updateKokoroManualVisibility() {
+    const manual = kokoroVoiceSelect.value === "__manual__";
+    kokoroManualWrap.hidden = !manual;
+    kokoroVoiceIdInput.disabled = selectedProvider() !== "kokoro" || !manual;
+  }
+
+  function renderKokoroVoices(chosenId) {
+    kokoroVoiceSelect.replaceChildren();
+    const defOpt = document.createElement("option");
+    defOpt.value = "";
+    defOpt.textContent = defaultKokoroOptionLabel();
+    kokoroVoiceSelect.append(defOpt);
+
+    for (const [accent, label] of [["American", "American English"], ["British", "British English"]]) {
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const v of KindreadTTS.KOKORO_VOICES.filter((item) => item.accent === accent)) {
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = `${v.name} (${v.gender})`;
+        group.append(opt);
+      }
+      kokoroVoiceSelect.append(group);
+    }
+
+    const manualOpt = document.createElement("option");
+    manualOpt.value = "__manual__";
+    manualOpt.textContent = "Other voice ID...";
+    kokoroVoiceSelect.append(manualOpt);
+
+    if (!chosenId) {
+      kokoroVoiceSelect.value = "";
+    } else if (KindreadTTS.kokoroVoiceInfo(chosenId)) {
+      kokoroVoiceSelect.value = chosenId;
+    } else {
+      kokoroVoiceSelect.value = "__manual__";
+      kokoroVoiceIdInput.value = chosenId;
+    }
+    updateKokoroManualVisibility();
+    updatePreviewButtons();
+  }
+
+  function updateKokoroDefaultLabel() {
+    const defOpt = kokoroVoiceSelect.querySelector('option[value=""]');
+    if (defOpt) defOpt.textContent = defaultKokoroOptionLabel();
+  }
+
+  function selectedKokoroVoice() {
+    if (kokoroVoiceSelect.value === "__manual__") {
+      const id = kokoroVoiceIdInput.value.trim();
+      return { id, manual: true, label: id ? KindreadTTS.kokoroVoiceLabel(id) : "custom voice" };
+    }
+    const id = kokoroVoiceSelect.value;
+    if (id) return { id, manual: false, label: KindreadTTS.kokoroVoiceLabel(id) };
+    return {
+      id: "",
+      manual: false,
+      label: serverDefaultVoice ? KindreadTTS.kokoroVoiceLabel(serverDefaultVoice) : "default voice",
+    };
   }
 
   function updateManualVoiceVisibility() {
@@ -88,7 +160,7 @@
   }
 
   function previewName(provider) {
-    if (provider === "kokoro") return $("kokoro-voice").value.trim() || "default voice";
+    if (provider === "kokoro") return selectedKokoroVoice().label;
     if (provider === "openai") return $("openai-voice").value.trim() || "alloy";
     const { id, voice } = selectedElevenVoice();
     return voiceLabel(voice, id);
@@ -102,7 +174,10 @@
       const playing = playingNow && sampleKind === `preview:${provider}`;
       if (provider === "elevenlabs") btn.disabled = !on || !selectedElevenVoice().id;
       else if (provider === "openai") btn.disabled = !on || !$("openai-url").value.trim();
-      else btn.disabled = !on;
+      else {
+        const kv = selectedKokoroVoice();
+        btn.disabled = !on || (kv.manual && !kv.id);
+      }
       const name = previewName(provider);
       btn.textContent = playing ? "Stop" : "Preview";
       btn.setAttribute("aria-pressed", playing ? "true" : "false");
@@ -157,7 +232,7 @@
     const match = cachedVoices.find((v) => v.id === elevenVoiceId);
     return KindreadTTS.normalizeSettings({
       provider,
-      kokoroVoice: $("kokoro-voice").value,
+      kokoroVoice: selectedKokoroVoice().id,
       elevenApiKey: $("eleven-api-key").value,
       elevenVoiceId,
       elevenVoiceName: match?.name || "",
@@ -266,7 +341,13 @@
     updatePreviewButtons();
   });
 
-  $("kokoro-voice").addEventListener("input", () => {
+  kokoroVoiceSelect.addEventListener("change", () => {
+    updateKokoroManualVisibility();
+    stopIfPreview();
+    updatePreviewButtons();
+  });
+
+  kokoroVoiceIdInput.addEventListener("input", () => {
     stopIfPreview();
     updatePreviewButtons();
   });
@@ -503,7 +584,7 @@
     const s = KindreadTTS.normalizeSettings(tts);
     const radio = form.querySelector(`input[name="provider"][value="${s.provider}"]`);
     if (radio) radio.checked = true;
-    $("kokoro-voice").value = s.kokoroVoice;
+    renderKokoroVoices(s.kokoroVoice);
     $("eleven-api-key").value = s.elevenApiKey;
     $("eleven-model").value = s.elevenModel;
     $("openai-url").value = s.openaiUrl;
@@ -512,5 +593,15 @@
     $("openai-api-key").value = s.openaiApiKey;
     renderVoices(elevenVoices || [], s.elevenVoiceId);
     updatePanels();
+
+    fetch(`${KindreadTTS.LOCAL_BASE}/config`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!cfg?.voice || typeof cfg.voice !== "string") return;
+        serverDefaultVoice = cfg.voice.trim();
+        updateKokoroDefaultLabel();
+        updatePreviewButtons();
+      })
+      .catch(() => {});
   });
 })();

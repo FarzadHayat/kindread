@@ -1,9 +1,50 @@
 // Pure helpers for Kindread TTS providers, URL normalization and ElevenLabs timings.
 // Loaded in the background worker, offscreen player, options page, and Node tests.
 const KindreadTTS = (() => {
-  const LOCAL_API = "http://127.0.0.1:47321/tts";
+  const LOCAL_BASE = "http://127.0.0.1:47321";
+  const LOCAL_API = `${LOCAL_BASE}/tts`;
   const ELEVEN_ORIGIN = "https://api.elevenlabs.io/*";
   const ELEVEN_BASE = "https://api.elevenlabs.io/v1";
+
+  const KOKORO_VOICES = [
+    { id: "af_heart", name: "Heart", accent: "American", gender: "female" },
+    { id: "af_alloy", name: "Alloy", accent: "American", gender: "female" },
+    { id: "af_aoede", name: "Aoede", accent: "American", gender: "female" },
+    { id: "af_bella", name: "Bella", accent: "American", gender: "female" },
+    { id: "af_jessica", name: "Jessica", accent: "American", gender: "female" },
+    { id: "af_kore", name: "Kore", accent: "American", gender: "female" },
+    { id: "af_nicole", name: "Nicole", accent: "American", gender: "female" },
+    { id: "af_nova", name: "Nova", accent: "American", gender: "female" },
+    { id: "af_river", name: "River", accent: "American", gender: "female" },
+    { id: "af_sarah", name: "Sarah", accent: "American", gender: "female" },
+    { id: "af_sky", name: "Sky", accent: "American", gender: "female" },
+    { id: "am_adam", name: "Adam", accent: "American", gender: "male" },
+    { id: "am_echo", name: "Echo", accent: "American", gender: "male" },
+    { id: "am_eric", name: "Eric", accent: "American", gender: "male" },
+    { id: "am_fenrir", name: "Fenrir", accent: "American", gender: "male" },
+    { id: "am_liam", name: "Liam", accent: "American", gender: "male" },
+    { id: "am_michael", name: "Michael", accent: "American", gender: "male" },
+    { id: "am_onyx", name: "Onyx", accent: "American", gender: "male" },
+    { id: "am_puck", name: "Puck", accent: "American", gender: "male" },
+    { id: "am_santa", name: "Santa", accent: "American", gender: "male" },
+    { id: "bf_alice", name: "Alice", accent: "British", gender: "female" },
+    { id: "bf_emma", name: "Emma", accent: "British", gender: "female" },
+    { id: "bf_isabella", name: "Isabella", accent: "British", gender: "female" },
+    { id: "bf_lily", name: "Lily", accent: "British", gender: "female" },
+    { id: "bm_daniel", name: "Daniel", accent: "British", gender: "male" },
+    { id: "bm_fable", name: "Fable", accent: "British", gender: "male" },
+    { id: "bm_george", name: "George", accent: "British", gender: "male" },
+    { id: "bm_lewis", name: "Lewis", accent: "British", gender: "male" },
+  ];
+
+  function kokoroVoiceInfo(id) {
+    return KOKORO_VOICES.find((v) => v.id === id) || null;
+  }
+
+  function kokoroVoiceLabel(id) {
+    const v = kokoroVoiceInfo(id);
+    return v ? `${v.name} (${v.accent}, ${v.gender})` : id;
+  }
 
   const DEFAULTS = {
     provider: "kokoro", // "kokoro" | "elevenlabs" | "openai"
@@ -226,8 +267,12 @@ const KindreadTTS = (() => {
 
   return {
     DEFAULTS,
+    LOCAL_BASE,
+    KOKORO_VOICES,
     ELEVEN_BASE,
     ELEVEN_ORIGIN,
+    kokoroVoiceInfo,
+    kokoroVoiceLabel,
     normalizeSettings,
     speechEndpoint,
     originPattern,

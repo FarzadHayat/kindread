@@ -226,7 +226,9 @@ class H(BaseHTTPRequestHandler):
             return self.send(403, b"forbidden", "text/plain")
         u = urlparse(self.path)
         if u.path == "/config":
-            return self.send(200, f'{{"speed": {speed()}}}'.encode(), "application/json")
+            default_voice = voice("alloy" if tts_url() else "af_heart")
+            body = json.dumps({"speed": speed(), "voice": default_voice}).encode()
+            return self.send(200, body, "application/json")
         if u.path != "/tts":
             return self.send(404, b"not found", "text/plain")
         q = parse_qs(u.query)
