@@ -6,6 +6,11 @@
   const saveBtn = $("save-btn");
   const testBtn = $("test-btn");
   const loadVoicesBtn = $("load-eleven-voices");
+  const previewBtns = {
+    kokoro: $("preview-kokoro-voice"),
+    elevenlabs: $("preview-eleven-voice"),
+    openai: $("preview-openai-voice"),
+  };
   const voiceSelect = $("eleven-voice-select");
   const voiceIdInput = $("eleven-voice-id");
   const manualWrap = $("eleven-manual-wrap");
@@ -18,6 +23,8 @@
   let cachedVoices = [];
   let sampleAudio = null;
   let sampleUrl = null;
+  let sampleKind = "";
+  let requestGen = 0;
 
   function setStatus(text, kind = "") {
     statusEl.textContent = text;
@@ -36,6 +43,7 @@
       panel.querySelectorAll("input, select, button").forEach((el) => { el.disabled = !on; });
     }
     updateManualVoiceVisibility();
+    updatePreviewButtons();
   }
 
   function updateManualVoiceVisibility() {
@@ -67,6 +75,77 @@
       if (chosenId) voiceIdInput.value = chosenId;
     }
     updateManualVoiceVisibility();
+    updatePreviewButtons();
+  }
+
+  function selectedElevenVoice() {
+    const id = voiceSelect.value !== "__manual__" ? voiceSelect.value : voiceIdInput.value.trim();
+    return { id, voice: cachedVoices.find((v) => v.id === id) || null };
+  }
+
+  function voiceLabel(voice, id) {
+    return voice?.name || id || "selected voice";
+  }
+
+  function previewName(provider) {
+    if (provider === "kokoro") return $("kokoro-voice").value.trim() || "default voice";
+    if (provider === "openai") return $("openai-voice").value.trim() || "alloy";
+    const { id, voice } = selectedElevenVoice();
+    return voiceLabel(voice, id);
+  }
+
+  function updatePreviewButtons() {
+    const active = selectedProvider();
+    const playingNow = sampleAudio && !sampleAudio.paused;
+    for (const [provider, btn] of Object.entries(previewBtns)) {
+      const on = active === provider;
+      const playing = playingNow && sampleKind === `preview:${provider}`;
+      if (provider === "elevenlabs") btn.disabled = !on || !selectedElevenVoice().id;
+      else if (provider === "openai") btn.disabled = !on || !$("openai-url").value.trim();
+      else btn.disabled = !on;
+      const name = previewName(provider);
+      btn.textContent = playing ? "Stop" : "Preview";
+      btn.setAttribute("aria-pressed", playing ? "true" : "false");
+      btn.setAttribute("aria-label", `${playing ? "Stop" : "Preview"} ${name}`);
+    }
+  }
+
+  function stopSample() {
+    if (sampleAudio) {
+      sampleAudio.onended = null;
+      sampleAudio.pause();
+      sampleAudio.src = "";
+      sampleAudio = null;
+    }
+    if (sampleUrl) {
+      URL.revokeObjectURL(sampleUrl);
+      sampleUrl = null;
+    }
+    sampleKind = "";
+    updatePreviewButtons();
+  }
+
+  function haltPreview() {
+    requestGen++;
+    const wasPreview = sampleKind.startsWith("preview:");
+    stopSample();
+    if (wasPreview) setStatus("");
+  }
+
+  async function playSample(kind, src, label, owned) {
+    stopSample();
+    sampleKind = kind;
+    if (owned) sampleUrl = src;
+    const playing = new Audio(src);
+    sampleAudio = playing;
+    playing.onended = () => {
+      if (sampleAudio !== playing) return;
+      stopSample();
+      setStatus(kind === "test" ? "Voice works. Click Save settings to keep it." : "");
+    };
+    await playing.play();
+    setStatus(kind === "test" ? "Playing sample..." : `Playing ${label}.`, "ok");
+    updatePreviewButtons();
   }
 
   function readForm() {
@@ -112,6 +191,7 @@
       id: v.voice_id,
       name: v.name || v.voice_id,
       meta: [v.labels?.accent, v.category].filter(Boolean).join(", "),
+      preview: v.preview_url || "",
     }));
     if (!list.length) throw new Error("No voices found in this ElevenLabs account.");
     await chrome.storage.local.set({ elevenVoices: list });
@@ -167,13 +247,145 @@
 
   // ---------- Events ----------
   form.querySelectorAll('input[name="provider"]').forEach((r) => {
-    r.addEventListener("change", () => { updatePanels(); setStatus(""); });
+    r.addEventListener("change", () => { haltPreview(); updatePanels(); setStatus(""); });
   });
+
+  function stopIfPreview() {
+    haltPreview();
+  }
 
   voiceSelect.addEventListener("change", () => {
     updateManualVoiceVisibility();
     if (voiceSelect.value !== "__manual__") voiceIdInput.value = voiceSelect.value;
+    stopIfPreview();
+    updatePreviewButtons();
   });
+
+  voiceIdInput.addEventListener("input", () => {
+    stopIfPreview();
+    updatePreviewButtons();
+  });
+
+  $("kokoro-voice").addEventListener("input", () => {
+    stopIfPreview();
+    updatePreviewButtons();
+  });
+
+  $("openai-voice").addEventListener("input", () => {
+    stopIfPreview();
+    updatePreviewButtons();
+  });
+
+  $("openai-url").addEventListener("input", () => {
+    stopIfPreview();
+    updatePreviewButtons();
+  });
+
+  previewBtns.elevenlabs.addEventListener("click", async () => {
+    const { id, voice } = selectedElevenVoice();
+    if (!id) return;
+    if (sampleKind === "preview:elevenlabs" && sampleAudio && !sampleAudio.paused) {
+      haltPreview();
+      return;
+    }
+    const gen = ++requestGen;
+    let url = voice?.preview || "";
+    if (!url) {
+      const apiKey = $("eleven-api-key").value.trim();
+      if (!apiKey) {
+        $("eleven-api-key").reportValidity();
+        $("eleven-api-key").focus();
+        return;
+      }
+      const granted = await requestOriginIfNeeded(KindreadTTS.ELEVEN_ORIGIN);
+      if (!granted) {
+        setStatus("Permission is needed to connect to api.elevenlabs.io.", "err");
+        return;
+      }
+      previewBtns.elevenlabs.disabled = true;
+      setStatus("Loading sample...");
+      try {
+        const r = await fetch(`${KindreadTTS.ELEVEN_BASE}/voices/${encodeURIComponent(id)}`, {
+          headers: { "xi-api-key": apiKey },
+        });
+        if (r.status === 401) throw new Error("ElevenLabs rejected your API key.");
+        if (r.status === 404) throw new Error("ElevenLabs could not find that voice.");
+        if (!r.ok) throw new Error(`ElevenLabs returned ${r.status}.`);
+        const data = await r.json();
+        url = data.preview_url || "";
+        const name = data.name || voice?.name || id;
+        const existing = cachedVoices.find((v) => v.id === id);
+        if (existing) {
+          existing.preview = url;
+          existing.name = name;
+        } else if (url) {
+          cachedVoices.push({ id, name, meta: "", preview: url });
+        }
+        if (url) await chrome.storage.local.set({ elevenVoices: cachedVoices });
+      } catch (e) {
+        if (gen !== requestGen) return;
+        setStatus(e.message || "Could not load the sample.", "err");
+        updatePreviewButtons();
+        return;
+      }
+    }
+    if (gen !== requestGen) return;
+    if (!url) {
+      setStatus("This voice has no sample to play.", "err");
+      updatePreviewButtons();
+      return;
+    }
+    try {
+      await playSample("preview:elevenlabs", url, voiceLabel(cachedVoices.find((v) => v.id === id), id), false);
+    } catch {
+      if (gen !== requestGen) return;
+      stopSample();
+      setStatus("Could not play the sample.", "err");
+    }
+  });
+
+  async function previewSpoken(provider) {
+    const kind = `preview:${provider}`;
+    if (sampleKind === kind && sampleAudio && !sampleAudio.paused) {
+      haltPreview();
+      return;
+    }
+    const gen = ++requestGen;
+    const settings = { ...readForm(), provider };
+    if (provider === "openai") {
+      try { KindreadTTS.speechEndpoint(settings.openaiUrl); }
+      catch (err) { setStatus(err.message, "err"); $("openai-url").focus(); return; }
+      const origin = KindreadTTS.requiredOrigin(settings);
+      const granted = await requestOriginIfNeeded(origin);
+      if (!granted) {
+        setStatus(`Browser permission is needed to connect to ${origin.replace(/\/\*$/, "")}.`, "err");
+        return;
+      }
+    }
+    const name = previewName(provider);
+    previewBtns[provider].disabled = true;
+    setStatus("Loading sample...");
+    try {
+      const { blob } = await KindreadTTS.synthesize(
+        settings,
+        "This is how this voice sounds.",
+        ["This", "is", "how", "this", "voice", "sounds"]
+      );
+      if (gen !== requestGen) return;
+      await playSample(kind, URL.createObjectURL(blob), name, true);
+    } catch (err) {
+      if (gen !== requestGen) return;
+      stopSample();
+      const msg = String(err.message || err);
+      setStatus(
+        msg.startsWith("server:") ? msg.slice(7) : "Could not reach the voice server. Check that it is running.",
+        "err"
+      );
+    }
+  }
+
+  previewBtns.kokoro.addEventListener("click", () => previewSpoken("kokoro"));
+  previewBtns.openai.addEventListener("click", () => previewSpoken("openai"));
 
   form.querySelectorAll(".toggle-secret").forEach((btn) => {
     const label = btn.getAttribute("aria-label") || "";
@@ -274,13 +486,7 @@
         "Kindread is ready to read.",
         ["Kindread", "is", "ready", "to", "read"]
       );
-      if (sampleAudio) { sampleAudio.pause(); sampleAudio = null; }
-      if (sampleUrl) { URL.revokeObjectURL(sampleUrl); sampleUrl = null; }
-      sampleUrl = URL.createObjectURL(blob);
-      sampleAudio = new Audio(sampleUrl);
-      sampleAudio.onended = () => setStatus("Voice works. Click Save settings to keep it.", "ok");
-      await sampleAudio.play();
-      setStatus("Playing sample...", "ok");
+      await playSample("test", URL.createObjectURL(blob), "", true);
     } catch (err) {
       const msg = String(err.message || err);
       setStatus(

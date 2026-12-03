@@ -376,9 +376,10 @@
         <div class="field">
           <label for="kokoro-voice">Voice (optional)</label>
           <span id="kokoro-voice-hint" class="hint">
-            Leave blank to use your config file (<code>af_heart</code> by default). Names starting with <code>b</code> use British English.
+            Leave blank to use your config file (<code>af_heart</code> by default). Preview speaks a short line in this voice. Names starting with <code>b</code> use British English.
             <a href="https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md" target="_blank" rel="noreferrer">See all Kokoro voices</a>.
           </span>
+          <div class="row">
           <input
             type="text"
             id="kokoro-voice"
@@ -390,6 +391,7 @@
             spellcheck="false"
             aria-describedby="kokoro-voice-hint"
           >
+          <button type="button" id="preview-kokoro-voice" class="btn-secondary" aria-pressed="false">Preview</button>
           <datalist id="kokoro-voices">
             <option value="af_heart"></option>
             <option value="af_bella"></option>
@@ -403,6 +405,7 @@
             <option value="bm_george"></option>
             <option value="bm_lewis"></option>
           </datalist>
+          </div>
         </div>
       </section>
 
@@ -432,11 +435,12 @@
 
         <div class="field">
           <label for="eleven-voice-select">Voice</label>
-          <span id="eleven-voice-hint" class="hint">Click Load voices to list the voices in your account, or paste a voice ID below.</span>
+          <span id="eleven-voice-hint" class="hint">Load voices, pick one, then Preview. The sample is ElevenLabs' own clip and does not use credits.</span>
           <div class="row">
             <select id="eleven-voice-select" name="elevenVoiceSelect" aria-describedby="eleven-voice-hint">
               <option value="__manual__">Enter voice ID manually</option>
             </select>
+            <button type="button" id="preview-eleven-voice" class="btn-secondary" aria-pressed="false">Preview</button>
             <button type="button" id="load-eleven-voices" class="btn-secondary">Load voices</button>
           </div>
         </div>
@@ -502,17 +506,20 @@
 
         <div class="field">
           <label for="openai-voice">Voice</label>
-          <span id="openai-voice-hint" class="hint">Sent as the <code>voice</code> field (default: <code>alloy</code>).</span>
-          <input
-            type="text"
-            id="openai-voice"
-            name="openaiVoice"
-            placeholder="alloy"
-            autocorrect="off"
-            autocapitalize="none"
-            spellcheck="false"
-            aria-describedby="openai-voice-hint"
-          >
+          <span id="openai-voice-hint" class="hint">Sent as the <code>voice</code> field (default: <code>alloy</code>). Preview speaks a short line through this server.</span>
+          <div class="row">
+            <input
+              type="text"
+              id="openai-voice"
+              name="openaiVoice"
+              placeholder="alloy"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="openai-voice-hint"
+            >
+            <button type="button" id="preview-openai-voice" class="btn-secondary" aria-pressed="false">Preview</button>
+          </div>
         </div>
 
         <div class="field">

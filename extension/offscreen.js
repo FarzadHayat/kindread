@@ -7,7 +7,8 @@ let seq = 0, cur = 0, paused = false, timer, settingsKey = "";
 // In Firefox this runs inside the background page, which hands events on directly.
 const send = (m) => {
   m = { from: "offscreen", ...m };
-  globalThis.fromPlayer ? fromPlayer(m) : chrome.runtime.sendMessage(m);
+  if (globalThis.fromPlayer) { fromPlayer(m); return; }
+  try { chrome.runtime.sendMessage(m).catch(() => {}); } catch { /* extension reloaded */ }
 };
 function parseReq(req) {
   const q = new URLSearchParams(req);
@@ -43,11 +44,32 @@ function tick() {
 const ms = navigator.mediaSession;
 for (const a of ["play", "pause", "nexttrack", "previoustrack", "stop"])
   ms.setActionHandler(a, () => send({ event: "media", action: a }));
-function meta(title) {
-  ms.metadata = new MediaMetadata({
-    title: title || "Reading aloud", artist: "Kindread",
-    artwork: [{ src: chrome.runtime.getURL("icons/icon-128.png"), sizes: "128x128", type: "image/png" }],
-  });
+// Media session artwork only accepts http, https, data, or blob addresses.
+// The extension icon's own address is reported as an error, and a blob address
+// made inside the extension cannot be shown on the desktop controls.
+let iconData;
+function iconArtwork() {
+  iconData ??= fetch(chrome.runtime.getURL("icons/icon-128.png")).then(async (r) => {
+    if (!r.ok) throw new Error(String(r.status));
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `data:${r.headers.get("Content-Type") || "image/png"};base64,${btoa(bin)}`;
+  }).catch((e) => { iconData = null; throw e; });
+  return iconData;
+}
+let metaToken = 0;
+async function meta(title) {
+  const token = ++metaToken;
+  let src = "";
+  try { src = await iconArtwork(); } catch { /* title still shows without art */ }
+  if (token !== metaToken) return;
+  try {
+    ms.metadata = new MediaMetadata({
+      title: title || "Reading aloud", artist: "Kindread",
+      ...(src ? { artwork: [{ src, sizes: "128x128", type: "image/png" }] } : {}),
+    });
+  } catch { /* media keys still work without the label */ }
 }
 
 audio.onended = () => { clearInterval(timer); send({ event: "ended", id: cur }); };

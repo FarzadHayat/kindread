@@ -7,7 +7,16 @@
   const wordSeg = new Intl.Segmenter(undefined, { granularity: "word" });
 
   let list = [], idx = 0, token = 0, state = "idle", rate = 1.5, lastWord = -1;
-  chrome.storage.local.get("rate").then((r) => { if (r.rate) rate = r.rate; render(); });
+  // After the extension is reloaded, this page still has the old script. Chrome then
+  // throws "Extension context invalidated" the moment any chrome.* call runs.
+  const ext = (fn) => {
+    try {
+      if (!chrome.runtime?.id) return;
+      const out = fn();
+      return out?.then ? out.catch(() => {}) : out;
+    } catch { /* reloaded */ }
+  };
+  ext(() => chrome.storage.local.get("rate").then((r) => { if (r.rate) rate = r.rate; render(); }));
 
   // ---------- UI (shadow DOM so page styles cannot touch it) ----------
   const host = document.createElement("kindread-ui");
@@ -239,7 +248,7 @@
   }
 
   // ---------- Playback ----------
-  const send = (m) => chrome.runtime.sendMessage({ to: "bg", ...m }).catch(() => {});
+  const send = (m) => ext(() => chrome.runtime.sendMessage({ to: "bg", ...m }));
   function playAt(i) {
     more(i + 3);
     if (i < 0 || i >= list.length) return stop();
@@ -268,7 +277,7 @@
   }
   function setRate(r) {
     rate = Math.round(Math.min(3, Math.max(0.5, r)) * 4) / 4;
-    chrome.storage.local.set({ rate }); render();
+    ext(() => chrome.storage.local.set({ rate })); render();
     if (state !== "idle") send({ cmd: "rate", rate });
   }
   function firstVisibleBlock() {
@@ -339,7 +348,7 @@
     // Each rewrite takes a few seconds, so keep the next few asked for while one is applied.
     const asked = new Map();
     const ask = (b) => {
-      if (!asked.has(b) && !simple.has(b)) asked.set(b, chrome.runtime.sendMessage({ to: "simplify", text: b.innerText.trim() }).catch(() => ({ error: 0 })));
+      if (!asked.has(b) && !simple.has(b)) asked.set(b, Promise.resolve(ext(() => chrome.runtime.sendMessage({ to: "simplify", text: b.innerText.trim() }))).then((r) => r || { error: 0 }));
       return asked.get(b);
     };
     for (let i = 0; i < order.length; i++) {
@@ -383,7 +392,7 @@
 
   // ---------- Controls ----------
   $("play").onclick = pauseResume;
-  $("settings").onclick = () => chrome.runtime.sendMessage({ to: "options" }).catch(() => {});
+  $("settings").onclick = () => ext(() => chrome.runtime.sendMessage({ to: "options" }));
   $("stop").onclick = () => stop();
   $("prev").onclick = () => playAt(Math.max(0, idx - 1));
   $("next").onclick = () => playAt(idx + 1);
