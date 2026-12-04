@@ -1,8 +1,20 @@
 // Kindread: click a paragraph to hear it, with the sentence and word highlighted.
 (() => {
   const BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,blockquote,dd,dt,td,th,figcaption,pre,summary";
-  const SKIP = "nav,footer,aside,[role=navigation],[role=contentinfo],[role=complementary],[aria-hidden=true],script,style,noscript,textarea,select";
-  const INTERACTIVE = "a,button,input,select,textarea,label,summary,[role=button],[contenteditable]";
+  const SKIP = "nav,footer,aside,search,[role=navigation],[role=contentinfo],[role=complementary],[role=search],[aria-hidden=true],[inert],script,style,noscript,textarea,select";
+  const FORM_CONTROL = "input:not([type=hidden]),select,textarea,meter,progress,output," +
+    "[role=checkbox],[role=radio],[role=switch],[role=textbox],[role=searchbox]," +
+    "[role=combobox],[role=listbox],[role=slider],[role=spinbutton],[aria-checked],[aria-valuenow]";
+  const HOVER_SKIP = "button,label,summary,fieldset,legend,menu,search,option,optgroup,datalist," +
+    "[role=button],[role=radiogroup],[role=option],[role=menu],[role=menubar],[role=menuitem]," +
+    "[role=menuitemcheckbox],[role=menuitemradio],[role=tablist],[role=tab],[role=toolbar]," +
+    "[role=tree],[role=treeitem],[role=grid],[role=treegrid],[role=tooltip],[role=progressbar]," +
+    "[role=meter],[role=scrollbar],[role=search],[role=banner],[aria-pressed],[aria-selected]," +
+    "[aria-haspopup],[inert]," + FORM_CONTROL;
+  const INTERACTIVE = "a,button,input,select,textarea,label,summary," +
+    "[role=button],[role=checkbox],[role=radio],[role=switch],[role=tab]," +
+    "[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option]," +
+    "[role=combobox],[role=slider],[role=spinbutton],[role=textbox],[role=searchbox]";
   const sentSeg = new Intl.Segmenter(undefined, { granularity: "sentence" });
   const wordSeg = new Intl.Segmenter(undefined, { granularity: "word" });
 
@@ -402,12 +414,56 @@
   $("rate").oncontextmenu = (e) => { e.preventDefault(); setRate(rate - 0.25); };
 
   // Hover a paragraph: a play button appears to its left.
+  // Skip forms, checkboxes, interactive widgets, editable areas, and site banners so the
+  // play prompt stays out of the way of page controls.
+  const inForm = (el) => {
+    const f = el.closest("form,[role=form]");
+    return !!(f && !f.querySelector("main,article,[role=main]"));
+  };
+  const inBanner = (el) => {
+    const h = el.closest("header");
+    return !!(h && !h.closest("article,main,section,aside,nav"));
+  };
+  const ownsControl = (b) => {
+    for (const c of b.querySelectorAll(FORM_CONTROL)) {
+      if (c.closest(BLOCKS) === b) return true;
+    }
+    return false;
+  };
+  const isControlBox = (el) => !!(el && (el.matches(FORM_CONTROL) ||
+    (!el.matches(BLOCKS) && el.querySelector(FORM_CONTROL) && !/[\p{L}\p{N}]/u.test(el.innerText || ""))));
+  const hasProseOutsideControls = (b) => {
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode()); ) {
+      if (!/[\p{L}\p{N}]/u.test(n.data)) continue;
+      const p = n.parentElement;
+      if (!p || p.closest(BLOCKS) !== b) continue;
+      if (p.closest(SKIP) || p.closest(HOVER_SKIP) || unspoken(n)) continue;
+      return true;
+    }
+    return false;
+  };
+  const skipHover = (el) => !el || el.isContentEditable || !!el.closest(HOVER_SKIP) || inForm(el) || inBanner(el);
+  const hoverable = (el, b) => {
+    if (!b || !readable(b) || skipHover(el) || skipHover(b)) return false;
+    if (ownsControl(b) || isControlBox(b.previousElementSibling) || isControlBox(b.nextElementSibling)) return false;
+    const li = b.parentElement?.closest("li");
+    if (li && ownsControl(li)) return false;
+    return hasProseOutsideControls(b);
+  };
+
   let hoverBlock = null, prefetchTimer;
   const hb = $("hover");
+  const hideHover = () => { clearTimeout(prefetchTimer); hoverBlock = null; hb.style.display = "none"; };
   document.addEventListener("mouseover", (e) => {
-    if (host.contains(e.target) || e.composedPath().includes(host)) return;
-    const b = e.target.closest?.(BLOCKS);
-    if (!b || !readable(b)) return;
+    const el = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
+    if (!el || host.contains(el) || e.composedPath().includes(host)) return;
+    const b = el.closest?.(BLOCKS);
+    if (!b || !readable(b)) {
+      if (skipHover(el)) hideHover();
+      return;
+    }
+    if (!hoverable(el, b)) { hideHover(); return; }
     if (hoverBlock !== b) {
       clearTimeout(prefetchTimer);
       prefetchTimer = setTimeout(() => { const first = sentencesOf(b)[0]; if (first && state === "idle") send({ cmd: "prefetch", text: first.req }); }, 250);
@@ -418,13 +474,18 @@
     hb.style.top = Math.max(4, r.top + Math.min(r.height, 28) / 2 - 16) + "px";
     hb.style.display = "grid";
   }, { passive: true });
-  addEventListener("scroll", () => { hb.style.display = "none"; }, { passive: true, capture: true });
-  hb.onclick = () => { if (hoverBlock) startFrom(hoverBlock); hb.style.display = "none"; };
+  document.addEventListener("focusin", (e) => {
+    const el = e.target?.nodeType === 1 ? e.target : null;
+    if (el && !host.contains(el) && skipHover(el)) hideHover();
+  }, true);
+  addEventListener("scroll", hideHover, { passive: true, capture: true });
+  hb.onclick = () => { const b = hoverBlock; hideHover(); if (b) startFrom(b); };
 
   // While reading, click any sentence to jump there (like Speechify).
   document.addEventListener("click", (e) => {
     if (state === "idle" || e.composedPath().includes(host) || e.button !== 0) return;
-    if (e.target.closest?.(INTERACTIVE) || !getSelection().isCollapsed) return;
+    const el = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
+    if (!el || el.isContentEditable || el.closest?.(INTERACTIVE) || !getSelection().isCollapsed) return;
     const c = document.caretPositionFromPoint?.(e.clientX, e.clientY);
     const node = c?.offsetNode, off = c?.offset;
     if (!node || node.nodeType !== 3) return;
